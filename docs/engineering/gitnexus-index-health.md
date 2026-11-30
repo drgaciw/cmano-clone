@@ -74,6 +74,37 @@ node .gitnexus/run.cjs status   # expect ✅ up-to-date
 
 **GitNexus re-index post-restack specialist (2026-06-23, independent dispatch, verification-before-completion for all claims):** FIRST search_tool gitnexus (schemas for list_repos/detect_changes/impact etc obtained, incl full input_schema with target/direction/summaryOnly/repo etc). CLI reindex: node .gitnexus/run.cjs status (up-to-date match at 77feb then ⚠️ stale at f845f85 post advance); node .gitnexus/run.cjs analyze executed (success excerpt: "Repository indexed successfully (69.4s)\n  19,522 nodes | 37,008 edges | 393 clusters | 300 flows\n/home/username01/projects/active/cmano-clone/cmano-clone" ; incremental changed=7/2 preserved embeddings; later attempt failed on internal wal/lbug assert but stats from success+meta persisted). MCP (full repo path=/home/username01/projects/active/cmano-clone/cmano-clone for disambig): list_repos: canonical entry files=2438 nodes=19522 edges=37008 communities=393 processes=300 embeddings=8288 @ "2026-06-23T13:47:19.838Z" (lastCommit indexed 2ed5ece, current git HEAD f845f85b617767ace84c6e8fa8437430caf95a4a, staleness=1). detect_changes (scope=compare base_ref=HEAD~1 + worktree+repo=full): changed_count=5 (or 16 earlier), affected_count=0, risk_level=low, affected_processes=[], changed symbols docs-only (AGENTS.md/CLAUDE.md/roadmap sections etc). Unstaged similar. impact(summaryOnly=true, upstream, repo=full path) for §5 CRITICALs from roadmap: PatrolCandidateEngagePolicy CRITICAL impactedCount=97 (direct=2, procs=2 RunBatch/Run); DelegationBridge CRITICAL 127 (direct=30, procs=2); CatalogWriteGate CRITICAL 176 (direct=93, procs=7 incl. RunCatalogImportMarkdown etc); BalticReplayHarness CRITICAL 52 (direct=52); KilledTargetRegistry HIGH 55 (direct=4, procs=3 EnableMvpEngagement/RunExecutingTick/RunTick); SimulationSession CRITICAL 228 (direct=61, procs=3). Fresh verifs as part of discipline: dotnet build 0e 4w; dotnet test 0f ~1229p exact project counts; PlayMode 18/18. Files edited (additive): sprint-status.yaml (indexed_commit + block), this health.md, roadmap-062226.md, AGENTS.md, CLAUDE.md. "reindex complete post-restack" evidence: CLI success logs + MCP list (19522/37008) + detect low + impacts match §5 expectations + verifs green + all prior reads. Cites: roadmap §0.4 (GitNexus re-index after merge) + §5 + baltic-v2-scope-boundary-2026-06-22.md + closeout + superpowers + verification-before. Self contained. Use full path for MCP. Evidence (numbers + excerpts) before claims.
 
+## Overloaded C# methods: caller counts are a lower bound (DRG-324)
+
+GitNexus (confirmed on 1.6.12) writes no `CALLS` edge when a C# call matches more than
+one overload and the argument types cannot be inferred from the syntax. Two static
+`Project(...)` overloads called with a variable argument are enough. Literals and
+`new T()` are typed; variables and parameters are not, even when declared with a type.
+
+`impact` and `context` do not report the dropped edge. They still say
+`epistemic: exact`, with either 0 callers (risk `UNKNOWN`) or a **partial** count that
+can read as `LOW`.
+
+Upstream: [GitNexus#4312](https://github.com/abhigyanpatwari/GitNexus/issues/4312). Remove this
+section once a fixed release is in use and the caller counts have been re-verified.
+
+Before trusting a caller count for a method, check how many overloads its type declares:
+
+```bash
+node .gitnexus/run.cjs cypher "MATCH (c)-[:CodeRelation {type: 'HAS_METHOD'}]->(m:Method) WHERE c.name = 'ContactProvenanceProjection' AND m.name = 'Project' RETURN m.id" --repo .
+```
+
+If it returns more than one row, treat `impact` / `context` as a floor, whatever the
+count or `epistemic` value says, and confirm callers with a text search:
+
+```bash
+rg -n 'ContactProvenanceProjection\s*\.\s*Project\b' -g '*.cs' .
+```
+
+The text search misses unqualified calls inside the declaring type, `using static`
+imports, and a line break between the type name and `.Project`. Also read the declaring
+file, and search for the bare method name if any of those could apply.
+
 ## Safe reindex guard (DRG-323)
 
 Run [`tools/gitnexus-safe-reindex.sh`](../../tools/gitnexus-safe-reindex.sh) instead of a
