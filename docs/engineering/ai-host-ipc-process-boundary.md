@@ -106,6 +106,51 @@ order** that the CLI populates them in. `string?` / `int?` / list fields are opt
 | 1 | `ExitCode` | `int` | The handler's semantic exit code, surfaced as the CLI exit (see [Error & exit-code model](#error--exit-code-model)). |
 | 2 | `PayloadJson` | `string` | Escaped inner camelCase JSON (`{ "ok": … }`); the client writes it to its own stdout. |
 
+### Response payloads (`PayloadJson`, per verb)
+
+`PayloadJson` is the inner **camelCase** JSON object the client re-emits verbatim on its own stdout — it
+is what an MCP/CLI consumer actually parses. Every payload carries `ok` (`bool`). A **handler error**
+collapses to `{ "ok": false, "code", "message" }` (plus a `details` object on `CONFLICT` only — see
+[Handler error codes](#error--exit-code-model)); a **structured result** carries the verb-specific
+fields below. Note `ok: false` is *not* always an error frame: `mission_plan_suggest` returns a full
+structured payload with `ok: false` when a draft is rejected (`outcomeClass` names why), which is
+distinct from the `{ ok, code, message }` error shape.
+
+**`aar_explain` structured result** ([`AarExplainHostHandler`](../../src/ProjectAegis.Ai.Host/Cli/AarExplainHostHandler.cs), `ExitCode 0`):
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `ok` | `bool` | Always `true` on the structured lane (for **any** `status`). |
+| `verb` | `string` | `"aar_explain"`. |
+| `enabled` | `bool` | Echoes the request `Enabled`. |
+| `status` | `string` | `GenerationStatus` name (`Succeeded`, `TimedOut`, `RejectedCitation`, …). |
+| `promptVersion` / `providerId` / `modelId` | `string` | Prompt version + the `fake` provider / model id. |
+| `skipReason` | `string?` | Non-null when the pipeline short-circuited (e.g. `Enabled: false`). |
+| `deterministicReport` | object | `missionOutcome`, `decisionCount`, `policyDenialCount`, `engagementCount`, `controllerChangeCount`, `objectivesRatio`, `allowedEvidenceIds[]` — the grounded facts the draft may cite. |
+| `modelDraft` | object \| `null` | `summary`, `outcomes[]`, `uncertainties[]`, `citations[]` (exported evidence IDs only); `null` when no draft was produced. |
+| `envelopePublished` | `bool` | `true` when `--artifact-root` was set and the envelope was written. |
+| `exitCodeNotes` | `string` | Human-readable exit-code reminder. |
+
+**`mission_plan_suggest --provider fake` structured result** ([`MissionPlanSuggestHostHandler`](../../src/ProjectAegis.Ai.Host/Cli/MissionPlanSuggestHostHandler.cs), `ExitCode 0` iff `outcomeClass == ValidDraft`, else `1`):
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `ok` | `bool` | `true` **iff** `outcomeClass == ValidDraft`. |
+| `mode` / `provider` | `string` | `"provider"` / `"fake"`. |
+| `intent` | `string` | Echoes the request `Intent`. |
+| `scriptSource` | `string` | `"fixture:<caseId>"` or `"script:<path>"`. |
+| `outcomeClass` | `string` | `ValidDraft` \| `Diagnostics` \| `Conflict` \| `IdempotentNoOp`. |
+| `conflictCode` | `string?` | Set on the conflict lane; else `null`. |
+| `diagnostics` | `[{code,message}]` | Validation / authoring findings (why a non-`ValidDraft` draft was rejected). |
+| `missions` | `string[]` | Mission IDs in the validated draft. |
+| `proposedOperationsDiff` | `[{…}]` | Per op: `action:"propose"`, `op`, `missionId`, `assignedUnitIds`, `targetIds`, `waypoints:[{lat,lon}]`, `role`, and `applyVerb` — the mission verb that *would* apply it (`mission_add_patrol` / `mission_add_strike` / `mission_add_ferry` / `mission_add_support`, else `mission_update_patrol`). |
+| `draftDocument` | object \| `null` | The assembled `ScenarioDocumentDto` draft (never applied). |
+| `validationPassed` | `bool?` | `ValidationReport.Passed`, or `null` when not validated. |
+| `provenanceTags` | `[{tag,source,agentId,evidence}]` | AI-origin provenance tags on the draft. |
+| `transparencyLabel` | `string?` | Human-facing AI-assist label. |
+| `submitAllowedWithoutHuman` | `bool` | Always gated — this is a proposal; apply stays a separate human-pinned verb. |
+| `apply` / `applyNote` | `bool` / `string` | `apply` is always `false`; `applyNote` names the apply path. |
+
 ---
 
 ## Wire protocol
@@ -180,6 +225,17 @@ reports `AI_HOST_ERROR`).
 `0` structured result (any generation status, including failure lanes) · `1` usage / missing evidence
 / parse / not-found · `3` edit-version conflict (`CONFLICT`, `ScenarioEditVersionGuard.ConflictCode`)
 for `mission_plan_suggest` so a stale scenario revision is distinguishable from an ordinary error.
+
+**Handler error `code` values** (returned inside `PayloadJson` as `{ "ok": false, "code", "message" }`):
+
+| `code` | Verb | Exit | Cause |
+|--------|------|------|-------|
+| `MISSING_EVIDENCE` | `aar_explain` | `1` | No `--evidence` path supplied. |
+| `EVIDENCE_PARSE` | `aar_explain` | `1` | Evidence JSONL failed to round-trip. |
+| `MISSING_INTENT` | `mission_plan_suggest` | `1` | No `--intent` supplied. |
+| `NOT_FOUND` | both | `1` | Evidence file / provider script / fixture case (or its `provider-script.json`) not found. |
+| `INVALID_SCRIPT` | `mission_plan_suggest` | `1` | Script JSON unparseable, or a required authoring input is missing (neither `--fixture` nor `--script`, or `--script` without both edit-version pins). |
+| `CONFLICT` | `mission_plan_suggest` | `3` | Stale `--expected-edit-version`. The only error payload with a `details` object (`mode`, `provider`, `outcomeClass`, `intent`, `expectedEditVersion`, `currentEditVersion`, `diagnostics`, and a re-pin `note`). |
 
 ## Constraints & invariants
 
