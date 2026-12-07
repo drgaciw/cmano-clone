@@ -16,7 +16,8 @@ Wave 0 frozen shapes for evidence export and AI artifacts (DRG-730).
 
 ## Build
 
-Not in `ProjectAegis.sln` until DRG-735. Build directly:
+In `ProjectAegis.sln` as of DRG-735 (with `ProjectAegis.Ai.Contracts.Tests`), so the full-solution
+build/test covers it. To build it directly:
 
 ```bash
 dotnet build src/ProjectAegis.Ai.Contracts/ProjectAegis.Ai.Contracts.csproj
