@@ -21,7 +21,7 @@ mission_plan_suggest --provider fake            (CLI, in-process)
             AiHostCliRunner → MissionPlanSuggestHostHandler.Execute        (ProjectAegis.Ai.Host)
               ├─ LoadDraftAndRequest  (fixture / script → AuthoringProposeRequest + AuthoringModelDraft)
               ├─ AuthoringProposePipeline.Propose(request, draft)          ← this document
-              └─ serialize McpToolResult envelope → stdout → CLI
+              └─ serialize camelCase JSON envelope → stdout → CLI
 ```
 
 The host transport (process spawn, stdin/stdout JSON frame, `AI_HOST_*` client errors,
@@ -109,8 +109,11 @@ human would run next:
 
 ## Result envelope
 
-`MissionPlanSuggestHostHandler` serializes the result to the camelCase `McpToolResult`
-payload the CLI prints. Fields: `ok` (`true` only on `ValidDraft`), `mode` (`"provider"`),
+`MissionPlanSuggestHostHandler` builds a camelCase JSON envelope (its own
+`Dictionary<string, object?>` serialized with the handler's private `CamelOptions`, the same
+MCP-tool-result convention as the CLI's `McpToolResult` helper but **not** routed through it)
+and returns it as `AiHostIpcResponse.PayloadJson`; `MissionPlanSuggestCommand.RunProviderFake`
+prints that frame verbatim (`output.WriteLine(response.PayloadJson)`). Fields: `ok` (`true` only on `ValidDraft`), `mode` (`"provider"`),
 `provider` (`"fake"`), `intent`, `scriptSource` (`fixture:<id>` or `script:<path>`),
 `outcomeClass`, `conflictCode`, `diagnostics[]` (`{ code, message }`), `missions[]`,
 `proposedOperationsDiff[]` (`action:"propose"`, `op`, `missionId`, `assignedUnitIds`,
