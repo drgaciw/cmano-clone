@@ -183,7 +183,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 
 ### Negative
 
-- Several public types change namespace: `IHindsightOrderLogHook`, `CommsStateChangeRecord`, `CombatVfxProjection` (C4, `Projection` → `CombatEvents`), `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, and the weapon-advice cluster. In-repo references move with them. Out-of-repo source that names the old namespace breaks.
+- Several public types change namespace: `IHindsightOrderLogHook`, `CommsStateChangeRecord`, `CombatVfxProjection` (C4, `Projection` → `CombatEvents`), `WeaponRecommendation` (C5, `ThreatAssessment` → `WeaponAdvice`), `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, and the weapon-advice cluster. In-repo references move with them. Out-of-repo source that names the old namespace breaks.
 - Partial files still compile as one type. GitNexus blast radius of `SimulationSession` does not shrink until a later, owner-named extraction. This ADR does not claim a blast-radius reduction.
 - `DelegationOrchestrator.cs` (654 physical lines on this SHA) is edited in C6 and C7. That edit is **NEEDS_OWNER**.
 

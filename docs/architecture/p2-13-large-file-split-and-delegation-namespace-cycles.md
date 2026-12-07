@@ -116,7 +116,7 @@ Closed file set. These names are the whole split. A file that is not in this tab
 
 ## Gate R
 
-Every step below, including test-only S0, merges only when all of these hold:
+Every step below, including test-only S0, merges only when items 1–7 hold. Item 8 applies to session steps S1–S8:
 
 1. `dotnet test src/ProjectAegis.Delegation.UnityAdapter.Tests/ProjectAegis.Delegation.UnityAdapter.Tests.csproj --filter ReplayGoldenSuiteTests` is 6/6. `ReplayGoldenRegressionCatalog.All` is six cases.
 2. Baltic production world hash stays `17144800277401907079` (pinned in `PlayDelegationGoldenPathTests`, `PlayEntryGoldenPathSmokeTests`, `SymbologyProfileSwitchHashSafetyTests`, `BalticCombatDomainsPolicyTests`, `CombatDomainsSmokePolicyTests`).
@@ -427,6 +427,7 @@ Precondition, checked with the same signature walk before the move: the moved se
 Projection → WeaponAdvice and ThreatAssessment → WeaponAdvice are one-way. ThreatAssessment → Projection (`EngagePreview`) stays. Cycle 4 breaks. SCC B is then a DAG into Projection.
 
 - Tests before: `AllocationPlanProjectionTests` and the threat-assessment projection tests that construct `WeaponRecommendation`.
+- Cross-assembly using: `src/ProjectAegis.Delegation.UnityAdapter/CommandReview/AdviceModels.cs` names `WeaponRecommendation` (`AdviceEvidenceSource.ThreatAssessment`, via `using ThreatAssessment;`) and must take the new namespace in the same PR.
 - Risk: Medium, because the cluster is a wide record. Mitigation is moving every field with it.
 - **Not NEEDS_OWNER.**
 
