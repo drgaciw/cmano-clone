@@ -142,7 +142,7 @@ Docs-sync only — no Status flips. Requirement matrix above is unchanged; these
 | ADR | Title | Primary systems / GDD | Status (mirrored) | Notes |
 |-----|-------|------------------------|-------------------|-------|
 | [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | Test host | **Accepted** | File already on main. This row mirrors it. Status line not edited. |
-| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file partial split and Delegation namespace cycles | Delegation structure | **Proposed** | DRG-775 / P2-13. Session steps stay inside the partial-class file set. C6 and C7 are NEEDS_OWNER. No source edit in this ADR. |
+| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file partial split and Delegation namespace cycles | Delegation structure | **Proposed** | DRG-775 / P2-13. ADR-033 proposes S1–S8. Each is NEEDS_OWNER until drg approves that PR by number. C6 and C7 are NEEDS_OWNER. No source edit in this ADR. |
 
 Master index (ADR-001…033): [architecture.md](architecture.md) § ADR Index. Contributing convention for Status changes: [README.md](README.md).
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed** — 2026-12-07. Analysis and plan only. This ADR does not authorize source edits. Accepting it is a later owner act. It does not supersede the frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md). `SimulationSession` stays a frozen hub until drg names the specific change. `DelegationBridge.Tick` and `CatalogWriteGate` writes stay out of this ADR's steps.
+**Proposed** — 2026-12-07. Analysis and plan only. This ADR proposes the S1–S8 partial-class split of `SimulationSession`. It does not authorize those source edits. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. It does not supersede the frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md). `DelegationBridge.Tick` and `CatalogWriteGate` writes stay out of this ADR's steps.
 
 ## Date
 
@@ -12,7 +12,7 @@
 
 2026-12-07 against `main` `63fa9b10e32a022e3f92de62a6f43b065d55d687` (`feat(arch): split MissionEditor.Cli -> Ai.Host into IPC process (DRG-772) (#908)`).
 
-Rebased from the 2026-11-20 draft that was written against `99a4d6e4be82dcf1bbce372caa47abef150f2b9b` (#879). That draft used the number ADR-031. The number is already taken. See Numbering below.
+Rebased from the 2026-11-20 draft that was written against `99a4d6e4be82dcf1bbce372caa47abef150f2b9b` (#879). That draft used a number that was already taken. This decision is ADR-033. See Numbering below.
 
 Evidence:
 
@@ -23,16 +23,16 @@ Evidence:
 
 ## Decision Makers
 
-Owner / Technical Director (drg). Drafted for DRG-775 / P2-13. Relayed by Projects Manager on 2026-12-07 (not drg's own words in the drafting chat):
+Owner / Technical Director (drg). Drafted for DRG-775 / P2-13. Relayed by Projects Manager (not drg's own words in the drafting chat):
 
-- "ADR-031 settles it; the P2-13 plan can work within the partial-class split of SimulationSession."
-- "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
+- 2026-12-07, 3:53 PM CT: "Have the P2-13 plan propose the SimulationSession partial-class split itself (S1–S8), each step still NEEDS_OWNER by PR."
+- Earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
 
-The first sentence is applied as a bound on shape: session work in this ADR is the partial-class file set in the decision below, and nothing outside that set. It is not a citation of the ADR-031 file on `main`. That file is a different decision (Numbering).
+The 3:53 PM CT sentence is this ADR's decision: ADR-033 proposes S1–S8. Each of those steps is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. C6 and C7 stay **NEEDS_OWNER**.
 
 ## Summary
 
-Split oversized source files by **partial classes of the same type** before introducing new types. Start with `SimulationSession` (1,072 physical lines). Leave `CatalogWriteGate` (2,667 lines) unsplit: it is extend-only, and it is not a step in this ADR.
+This ADR proposes the S1–S8 partial-class split of `SimulationSession` (1,072 physical lines). The split is partial classes of the same type, one file per step, before any new type. Leave `CatalogWriteGate` (2,667 lines) unsplit: it is extend-only, and it is not a step in this ADR.
 
 Break the three Delegation namespace cycles by cutting the thin back-edges named below. Prefer moving a small type into a leaf namespace, or narrowing one method parameter, over rewriting `SimulationSession`, `DelegationOrchestrator`, or `DelegationBridge.Tick`. The heavy forward edges stay.
 
@@ -42,12 +42,12 @@ Sim outcomes, tick order (ADR-004), order-log row shape, and the Baltic producti
 
 | Number | File on `main` at `63fa9b10` | What it decides |
 |--------|------------------------------|-----------------|
-| ADR-031 | [adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md) | One CI system. **Proposed**, merged by PR #888 on 2026-11-20. Not a SimulationSession split. Status in that file is still Proposed. |
-| ADR-032 | [adr-032-headless-nunit-5-unity-bundled-nunit.md](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5. **Accepted** 2026-11-20. |
+| ADR-031 | [adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md) | Unrelated. One CI system, **Proposed**, merged by PR #888 on 2026-11-20. This ADR does not depend on it. |
+| ADR-032 | [adr-032-headless-nunit-5-unity-bundled-nunit.md](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5. **Accepted** 2026-11-20. Unrelated to the session split. |
 | ADR-012 | *(absent)* | Numbering gap. This ADR does not reuse it. |
-| ADR-033 | this file | Large-file partial split and Delegation namespace cycles. **Proposed**. |
+| ADR-033 | this file | Proposes the S1–S8 `SimulationSession` partial-class split, and the Delegation namespace-cycle cuts. **Proposed**. |
 
-No partial-class split of `SimulationSession` is on `main`. The relayed sentence is recorded here so later edits stay inside the file set below. A change outside that set is a hard no and is not a step of this ADR.
+No partial-class split of `SimulationSession` is on `main`. This ADR is the proposal. A session file outside the set below is not a step.
 
 ## Engine Compatibility
 
@@ -56,7 +56,7 @@ No partial-class split of `SimulationSession` is on `main`. The relayed sentence
 | Engine | Unity 6.3 LTS client + .NET 11 headless (`global.json` SDK 11.0.100) |
 | Domain | Core (C# assembly structure). No Unity API, scene, prefab, or UXML change |
 | Knowledge Risk | LOW — no post-cutoff engine API |
-| References Consulted | ADR-001, ADR-004, ADR-010, ADR-030, ADR-031 (number collision only), frozen-hub addendum, `NamespaceSccAnalyzer` |
+| References Consulted | ADR-001, ADR-004, ADR-010, ADR-030, frozen-hub addendum, `NamespaceSccAnalyzer` |
 | Post-Cutoff APIs Used | None |
 | Verification Required | `ReplayGoldenSuiteTests` 6/6. Hash `17144800277401907079` unchanged. `tests/regression/replay-golden-*` untouched. `NamespaceSccBaselineTests` green. `DelegationBridge.cs` diff empty for every step. `SimulationSession.cs` diff empty on cycle steps |
 
@@ -66,7 +66,7 @@ No partial-class split of `SimulationSession` is on `main`. The relayed sentence
 |--------------|----------------|
 | **Depends on** | ADR-001 (namespace moves stay inside `ProjectAegis.Delegation`). ADR-004 (a partial move must not reorder `RunExecutingTick`). ADR-010 (presentation reads logs; it does not become sim authority). Frozen-hub addendum (hub edits stay gated) |
 | **Enables** | Later, owner-named extractions only if drg names a type. Those extractions are not steps of this ADR. A smaller SCC pin once the baseline JSON is refreshed in the cycle PR that shrinks it |
-| **Conflicts with** | None while Status is Proposed. Does not change ADR-031 or ADR-032. Accepting this ADR does not by itself waive the frozen hub |
+| **Conflicts with** | None while Status is Proposed. ADR-031 is the unrelated one-CI proposal and is not a dependency. Accepting this ADR does not by itself waive the frozen hub |
 | **Does not authorize** | `CatalogWriteGate` write-path edits. `DelegationBridge.Tick` or any `DelegationBridge.cs` edit. Replay golden re-bless. A new `ProjectAegis.*` assembly. A session file outside the partial set below |
 
 ## Context
@@ -75,7 +75,7 @@ No partial-class split of `SimulationSession` is on `main`. The relayed sentence
 
 Two kinds of debt are large enough to plan, and small enough to pay down without changing behavior.
 
-**File size.** On `63fa9b10` the largest non-test source files are still led by `CatalogWriteGate.cs` (2,667). `SqliteCatalogReader.cs` grew from 1,189 physical lines at `99a4d6e4` to 1,264 and is now third, ahead of `ScenarioDocumentEditor.cs` (1,263). `SimulationSession.cs` is still fifth at 1,072 and is the first file this ADR will split, inside the partial set below. `CatalogWriteGate` is larger and is not split.
+**File size.** On `63fa9b10` the largest non-test source files are still led by `CatalogWriteGate.cs` (2,667). `SqliteCatalogReader.cs` grew from 1,189 physical lines at `99a4d6e4` to 1,264 and is now third, ahead of `ScenarioDocumentEditor.cs` (1,263). `SimulationSession.cs` is still fifth at 1,072. This ADR proposes splitting it by the partial files in S1–S8. `CatalogWriteGate` is larger and is not split.
 
 **Namespace cycles.** `NamespaceSccBaselineTests` (DRG-771 Lane C / CMA-30) pins intra-assembly strongly connected components from type signatures (base, interface, field, method, property). Method bodies do not create edges. The baseline still lists **3 multi-node SCCs covering 16 namespaces** in `ProjectAegis.Delegation`. The 2026-11-20 walk counted **13 elementary namespace cycles**, **26** namespace-to-namespace edges, and **156** signature edges inside those components. Membership has not changed. Data, Sim, and UnityAdapter cycles stay out of scope.
 
@@ -83,7 +83,7 @@ Two kinds of debt are large enough to plan, and small enough to pay down without
 
 - Behavior-preserving. Same tick order, same log rows, same hash.
 - `SimulationSession` edits, `DelegationOrchestrator` edits in steps C6 and C7, `DelegationBridge` hot path, and `CatalogWriteGate` writes are owner-only. This ADR reads the bridge and the write gate and does not schedule edits to either.
-- **NEEDS_OWNER** means drg names that step, by PR, before anyone edits the file. It applies to every session partial (S1–S8) and to both DelegationOrchestrator steps (C6 and C7).
+- **NEEDS_OWNER** on S1–S8 means no `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. **NEEDS_OWNER** on C6 and C7 means drg names that PR before the edit starts. C1–C5 and S0 are not **NEEDS_OWNER**.
 - Cycle breaks must shrink SCCs. The gate fails if a new multi-node SCC appears. A subset of a baseline SCC passes.
 - Namespace moves stay in the existing Delegation assembly (ADR-001, ADR-030). No new assembly.
 - Public namespace changes are source-breaking for out-of-repo callers. They are allowed only for the types named in the decision, and only when in-repo call sites are updated in the same change.
@@ -91,7 +91,9 @@ Two kinds of debt are large enough to plan, and small enough to pay down without
 
 ## Decision
 
-### 1. File splits are partial classes of the same type, and the file set is closed
+### 1. This ADR proposes S1–S8: partial classes of the same type
+
+ADR-033 proposes the split. Steps S1–S8 are that proposal. Each is its own pull request, and each is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number.
 
 For `SimulationSession`, keep one `sealed class`. Move methods and their private fields into partial files along the responsibility groups in the plan. The executing tick stays a straight-line script in `SimulationSession.cs`:
 
@@ -159,8 +161,8 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 
 | Option | Why rejected |
 |--------|----------------|
-| Reuse ADR-031 for this decision | ADR-031 is the one-CI proposal (PR #888). A second file with that number would collide |
-| Treat the relayed "ADR-031 settles it" sentence as permission to edit outside a partial-class file set | The sentence bounds the shape. `main` has no partial split yet. This ADR writes the closed file set and refuses steps outside it |
+| Number this decision ADR-031 | ADR-031 is the unrelated one-CI proposal (PR #888). This split is ADR-033's own decision |
+| Land S1–S8 without drg approving each PR by number | The 2026-12-07 3:53 PM CT relay keeps every one of those steps **NEEDS_OWNER** |
 | Extract `IEngagementTickStep` and run the session as a plugin list | A list can reorder or skip the pause early-return. That is a behavior change under ADR-004. Partials come first; a step list is not a step of this ADR |
 | Split only files, leave the 3 SCCs | The SCC pin exists so cycles can shrink. File splits do not remove signature edges |
 | Cut the heavy forward edges instead | Those edges are the larger side of each pair. The thin back-edge is the smaller, behavior-preserving cut |
@@ -190,7 +192,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 | Risk | Mitigation |
 |------|------------|
 | A partial move accidentally edits a log or pause line | Engage logging, damage, and `PrimeEngageWorld` wait until characterization test S0 is green. Replay hash stays `17144800277401907079` |
-| A session edit lands outside the closed file set | That edit is not a step. Stop |
+| A session edit lands outside S1–S8, or lands before drg approves that step's PR by number | That edit is not authorized. Stop |
 | Weapon-advice move drops a field `AllocationPlanProjection` reads | Move the whole record. Abort the move if any moved type's signature references `Delegation.Projection` |
 | Approval leaf references `Orchestration` and opens a new SCC | Re-run the metadata walk in the C6 PR and stop if an edge points back |
 | `CombatVfxFrame` moves with the static class | Leave the three records in `Projection`. Move only the static class |
@@ -205,7 +207,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 - `ReplayGoldenSuiteTests` — 6/6. Hash `17144800277401907079`. No diff under `tests/regression/replay-golden-*`.
 - `NamespaceSccBaselineTests` green, with Delegation's multi-node SCC list equal to the post-step graph.
 - For SCC A/B/C implementation PRs: empty diff for `SimulationSession.cs` and `DelegationBridge.cs`.
-- For session partial PRs: drg has named that step, the new file is one of the nine names above, and the tick script order is unchanged.
+- For S1–S8: drg has approved that step's PR by number before any `SimulationSession` source change is in the pull request, the new file is one of the nine names above, and the tick script order is unchanged.
 - For C6 and C7: drg has named that step.
 
 ## GDD Requirements Addressed
@@ -223,12 +225,14 @@ See [p2-13-large-file-split-and-delegation-namespace-cycles.md](p2-13-large-file
 
 1. Test-only characterization for the session tick's observable outputs (S0). No production edit.
 2. Cycle breaks SCC A (C1–C3), then B (C4–C5), then C (C6–C7). Each is its own PR. C6 and C7 are **NEEDS_OWNER**. None edits the hub or the bridge.
-3. Session partials S1–S8, each **NEEDS_OWNER**, each its own PR, each inside the closed file set. S6–S8 wait until S0 is green.
+3. Session partials S1–S8, proposed by this ADR, each **NEEDS_OWNER**, each its own PR. No `SimulationSession` source change lands until drg approves that PR by number. S6–S8 wait until S0 is green.
 4. Collaborator extraction is not a step.
 
 ## Related Decisions
 
-- ADR-001, ADR-004, ADR-010, ADR-030, ADR-031 (number only), ADR-032 (number only)
+- ADR-001, ADR-004, ADR-010, ADR-030
+- ADR-031 is unrelated (one CI system, PR #888) and is not a dependency of this decision
+- ADR-032 is unrelated (NUnit 5)
 - `docs/architecture/adr-simulation-session-frozen-hub-spirit1-2026-06-20.md`
 - Gate: `src/ProjectAegis.Data.Tests/Architecture/NamespaceSccBaselineTests.cs`, `NamespaceSccAnalyzer.cs`
 - Baseline: `src/ProjectAegis.Data.Tests/Architecture/Baselines/namespace-scc-baseline.json`

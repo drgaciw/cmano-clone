@@ -6,20 +6,20 @@ Companion ADR (Status **Proposed**): [adr-033-large-file-split-and-delegation-na
 
 Behavior that would change sim output is not a step. It is listed in [p2-13-behavior-changes-for-feature.md](p2-13-behavior-changes-for-feature.md).
 
+## Decision log
+
+Relayed by Projects Manager (not drg's own words in the drafting chat):
+
+- 2026-12-07, 3:53 PM CT: "Have the P2-13 plan propose the SimulationSession partial-class split itself (S1–S8), each step still NEEDS_OWNER by PR."
+- Earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
+
+ADR-033 proposes S1–S8. That proposal does not depend on any other ADR. [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) is unrelated: it is the one-CI proposal (PR #888, still **Proposed**). ADR-032 is the accepted NUnit 5 decision and is also unrelated. ADR-012 stays unused, so this decision is numbered 033.
+
+Each of S1–S8 is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. C6 and C7 stay **NEEDS_OWNER**: drg names each of those PRs before it starts. An empty diff on `SimulationSession.cs` and `DelegationBridge.cs` is still required on C6 and C7. It does not clear the flag. S0 and C1–C5 are not **NEEDS_OWNER**.
+
 ## What changed between the draft and this rebase
 
-`SimulationSession.cs` is byte-identical to the draft SHA. It is still one `sealed class` at 1,072 physical lines. It is not a partial. No partial-class ADR was merged.
-
-ADR-031 on this SHA is [adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md), **Proposed**, merged by PR #888. It decides one CI system. It does not split `SimulationSession`. ADR-032 is the accepted NUnit 5 decision. The next free number is ADR-033. ADR-012 stays unused.
-
-Relayed by Projects Manager on 2026-12-07 (not drg's own words in the drafting chat):
-
-- (a) "ADR-031 settles it; the P2-13 plan can work within the partial-class split of SimulationSession."
-- (b) "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
-
-Sentence (a) is the bound on session steps. The only session files this plan may create are the nine names in [Boundaries](#boundaries). A session change outside that set is a hard no and is not a step. Sentence (a) is not a claim that the ADR-031 file contains that split.
-
-Sentence (b) marks C6 and C7 **NEEDS_OWNER**. drg names each of those PRs before it starts. An empty diff on `SimulationSession.cs` and `DelegationBridge.cs` is still required. It does not clear the flag.
+`SimulationSession.cs` is byte-identical to the draft SHA. It is still one `sealed class` at 1,072 physical lines. It is not a partial. This plan proposes that split as S1–S8. The only session files those steps may create are the nine names in [Boundaries](#boundaries). A session change outside that set is not a step.
 
 `DelegationBridge.Tick` (`DelegationBridge.cs` lines 130–165) and `CatalogWriteGate` are not steps. A compile that forces a line into either file stops the PR. That line is not added as a step.
 
@@ -41,7 +41,7 @@ GitNexus impact was not run. This plan edits no symbols. The frozen-hub addendum
 | 2 | 1418 | 1268 | `src/ProjectAegis.MissionEditor.Cli/Program.cs` | Later. CLI composition, outside DRG-775 |
 | 3 | 1264 | 1100 | `src/ProjectAegis.Data/Catalog/SqliteCatalogReader.cs` | Later. Was 1,189 / rank 4 at `99a4d6e4` |
 | 4 | 1263 | 1063 | `src/ProjectAegis.Data/Scenario/Authoring/ScenarioDocumentEditor.cs` | Later |
-| 5 | 1072 | 869 | `src/ProjectAegis.Delegation/Orchestration/SimulationSession.cs` | First split. Partials only, closed file set. Every production step **NEEDS_OWNER** |
+| 5 | 1072 | 869 | `src/ProjectAegis.Delegation/Orchestration/SimulationSession.cs` | First split. ADR-033 proposes S1–S8. Each step **NEEDS_OWNER** |
 | 6 | 994 | 827 | `src/ProjectAegis.Data/Import/CmoMarkdownImporter.cs` | Later |
 | 7 | 835 | 726 | `src/ProjectAegis.Delegation.UnityAdapter/Baltic/BalticReplayHarness.cs` | Not a step. Harness order is part of replay evidence |
 | 8 | 804 | 687 | `src/ProjectAegis.Data/Catalog/CatalogSeedBootstrap.cs` | Later. Was 771 / 664 at `99a4d6e4` |
@@ -128,9 +128,9 @@ Every step below, including test-only S0, merges only when all of these hold:
 
 ## Session steps
 
-Each step merges alone. "Tests before" must already be in the tree and green, or the step says to add them first in a test-only PR. A test-only PR does not edit `SimulationSession` and is not **NEEDS_OWNER**. The production move that follows is **NEEDS_OWNER** because it edits the file.
+Each step merges alone. "Tests before" must already be in the tree and green, or the step says to add them first in a test-only PR. A test-only PR does not edit `SimulationSession` and is not **NEEDS_OWNER**.
 
-**NEEDS_OWNER** means drg names that step, by PR, before the edit starts.
+S1–S8 are the partial-class split this plan proposes. Each is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number.
 
 ### S0 — characterization, test only
 
@@ -152,7 +152,7 @@ Verification gate: Gate R.
 Same namespace, same members. Delete the interface from `SimulationSession.cs`. The new file is `IUnitPositionSource.cs` from the closed set.
 
 - Tests before: `SimulationSessionCommsGridPositionFeedTests` (`Last_report_freezes_while_off_grid_and_resumes_after_OnGrid`, `Positions_are_read_in_unit_id_ordinal_order`, `Null_source_is_a_no_op`, `Position_feed_does_not_change_comms_grid_hash`).
-- Risk: Low. **NEEDS_OWNER**.
+- Risk: Low. **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -161,7 +161,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move watch fields, `TryResumeSim`, `WireApprovalQueueAutoPause`, `ReportWatchAttention`, `ReportContactTransitions`, `ReportOwnSideLoss`. Do not move `Tick` or `RunExecutingTick`.
 
 - Tests before: `SimulationSessionWatchAttentionTests`, `SimulationSessionWatchEmitTests`, `ApprovalAutoPauseCompatibilityTests`, `ExternalStepSessionTests`, `WatchAttentionEmitFactoryTests`, `WatchAttentionQueueTests`.
-- Risk: Low if the move is textual. Sensitivity: Medium (`_deferApprovalAutoPause` / `_approvalPauseAfterTick` stay neighbors of the tick script's try/finally). **NEEDS_OWNER**.
+- Risk: Low if the move is textual. Sensitivity: Medium (`_deferApprovalAutoPause` / `_approvalPauseAfterTick` stay neighbors of the tick script's try/finally). **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -170,7 +170,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `AdvanceLogisticsFsms`, `ProcessLogisticsOrders`, and the `Ensure*` helpers.
 
 - Tests before: `SimulationSessionLogisticsFsmTests` (prep advance, launch, not-ready refusal, boat launch, same-seed snapshot).
-- Risk: Low. **NEEDS_OWNER**.
+- Risk: Low. **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -179,7 +179,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `ReportCommsGridPositions`, the `CommsGrid` facade, `EvaluateOffGrid`, `PositionSource`.
 
 - Tests before: `SimulationSessionCommsGridPositionFeedTests`, `BalticReplayHarnessCommsTests`.
-- Risk: Low. **NEEDS_OWNER**.
+- Risk: Low. **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -188,7 +188,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `RecordObservedFireControl`, `HasFireControlTrack`, `TryGetRegisteredMagazineRounds`, `ReadAuthoritySnapshot`, `ResolveShooterRoe`, `DecisionLogContainsContact`, `FireControlRequest`. These methods stay read-only. `RecordObservedFireControl` remains the first call in the tick script.
 
 - Tests before: `SliceATargetabilityProductionCompositionTests`, `CatalogMagazineReadinessEngageTests`. Add a direct test if none asserts `HasFireControlTrack` false when the contact is absent from `DecisionLog.ContactChanges` (the method is lines 793–821 on this SHA; the draft cited 787–820).
-- Risk: Low for a textual move. Sensitivity: Medium (DRG-414 read lane). **NEEDS_OWNER**.
+- Risk: Low for a textual move. Sensitivity: Medium (DRG-414 read lane). **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -197,7 +197,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `LogEngagementResults`, `SurfaceRoePolicyDeniedEngagements`, `MaybeEmitOrdnanceStateChange`, `_lastOrdnanceBand`. Requires S0 green.
 
 - Tests before: S0; `SimulationSessionTests.Tick_logs_engagement_when_resolver_launches`; `SimulationSessionClockControlsTests.Tick_with_acceleration_still_logs_engagement_results`; `OrdnanceStateChangeOrderLogTests`; `BalticReplayHarnessPolicyEngageTests`; `ReplayGoldenBalticEngageTests`; `ReplayGoldenBalticMagazineTests`; `EngagementOrderLogContractTests`.
-- Risk: Low for a textual move. Sensitivity: High (abort codes, salvo size, magazine delta of `-salvoSize`, kill marking). **NEEDS_OWNER**.
+- Risk: Low for a textual move. Sensitivity: High (abort codes, salvo size, magazine delta of `-salvoSize`, kill marking). **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -206,7 +206,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `ApplyCatalogDamageHotTick`, `ApplyBdaContactLifecycleHotTick`, `BindCatalogWithdrawTrials`. Requires S0 green. The call from the tick script stays where it is (after weapons-tight surfacing, before extra acceleration steps).
 
 - Tests before: S0; `CatalogDamageHotTickEngageTests`; `CatalogDamageWithdrawEngageTests`; `BalticReplayHarnessDamageWithdrawTests`; `BalticReplayHarnessBdaLifecycleTests`; `BalticReplayHarnessHotTickHitTests`.
-- Risk: Low for a textual move. Sensitivity: High (platform-damage rows and own-side watch loss). **NEEDS_OWNER**.
+- Risk: Low for a textual move. Sensitivity: High (platform-damage rows and own-side watch loss). **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -215,7 +215,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 Move `PrimeEngageWorld` and both `ResolveEngageVictim` overloads. Requires S0 green. Default victim ids (`u1`, `hostile-1`) stay in the moved method, unchanged.
 
 - Tests before: S0; `SimulationSessionMvpTests`; `UnitReadinessEngageTests`; `CatalogPhaseBReadinessEngageTests`; `CatalogMagazineReadinessEngageTests`; `BalticReplayHarnessEmconTests`; `BalticReplayHarnessFuelTests`; `BalticReplayHarnessSpoofTests`; `BalticReplayHarnessReadinessPolicyTests`; `BalticReplayHarnessV3UcavTests`.
-- Risk: Low for a textual move. Sensitivity: High (range, EMCON, bingo, spoof, salvo override, catalog mobility). **NEEDS_OWNER**.
+- Risk: Low for a textual move. Sensitivity: High (range, EMCON, bingo, spoof, salvo override, catalog mobility). **NEEDS_OWNER.** No `SimulationSession` source change lands until drg approves this step's PR by number.
 
 Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests` 6/6. `tests/regression/replay-golden-*` untouched.
 
@@ -432,7 +432,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 
 ### C6 — leaf namespace `Delegation.Approval`
 
-**NEEDS_OWNER.** drg names this PR before it starts. Relayed owner answer (b).
+**NEEDS_OWNER.** drg names this PR before it starts. Relayed earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
 
 Move, together, so `GateResult` and the queue stay in one namespace:
 
@@ -456,7 +456,7 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 
 ### C7 — move `OverrideService` into `Delegation.Groups`
 
-**NEEDS_OWNER.** drg names this PR before it starts. Relayed owner answer (b).
+**NEEDS_OWNER.** drg names this PR before it starts. Relayed earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
 
 `OverrideService` (`Orchestration/OverrideService.cs`) calls `HumanController`, `AgentController`, and `ICommandableTarget`. It does not name other Orchestration types. `DetachRejoinService` (`Groups/DetachRejoinService.cs:9–11`) is the only Groups → Orchestration signature. After the move that edge is intra-Groups. Confirm with the signature walk in the PR. If the move creates a new multi-node SCC, stop.
 
@@ -474,14 +474,14 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 | Step | NEEDS_OWNER | Edits |
 |------|-------------|-------|
 | S0 | No | New test file only |
-| S1 | Yes | `SimulationSession.cs`, new `IUnitPositionSource.cs` |
-| S2 | Yes | `SimulationSession.Watch.cs` |
-| S3 | Yes | `SimulationSession.Logistics.cs` |
-| S4 | Yes | `SimulationSession.CommsFeed.cs` |
-| S5 | Yes | `SimulationSession.ReadModel.cs` |
-| S6 | Yes | `SimulationSession.EngageLog.cs` |
-| S7 | Yes | `SimulationSession.Damage.cs` |
-| S8 | Yes | `SimulationSession.Prime.cs` |
+| S1 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.cs`, new `IUnitPositionSource.cs` |
+| S2 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Watch.cs` |
+| S3 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Logistics.cs` |
+| S4 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.CommsFeed.cs` |
+| S5 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.ReadModel.cs` |
+| S6 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.EngageLog.cs` |
+| S7 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Damage.cs` |
+| S8 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Prime.cs` |
 | S9 | — | No edit. Bound only |
 | C1 | No, while session and bridge diffs are empty | `IHindsightOrderLogHook` namespace |
 | C2 | No, while session and bridge diffs are empty | `CommsStateChangeRecord` namespace |
@@ -497,8 +497,8 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 
 - No edit to `CatalogWriteGate`.
 - No edit to `DelegationBridge.cs`, including `Tick`.
-- No session file outside the closed set.
-- No session edit until drg names that step.
+- No session file outside S1–S8.
+- No `SimulationSession` source change until drg approves that step's PR by number.
 - No C6 or C7 edit until drg names that step.
 - No new assembly, no replay re-bless, no Data/Sim/UnityAdapter SCC work.
 - No split of `DelegationOrchestrator`, `BalticReplayHarness`, or the files ranked 2–4 and 6–13 except the using and type-namespace updates named in C5–C7.
