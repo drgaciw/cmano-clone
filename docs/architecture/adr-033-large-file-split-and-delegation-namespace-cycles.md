@@ -44,7 +44,7 @@ Sim outcomes, tick order (ADR-004), order-log row shape, and the Baltic producti
 |--------|------------------------------|-----------------|
 | ADR-031 | [adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md) | Unrelated. One CI system, **Proposed**, merged by PR #888 on 2026-11-20. This ADR does not depend on it. |
 | ADR-032 | [adr-032-headless-nunit-5-unity-bundled-nunit.md](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5. **Accepted** 2026-11-20. Unrelated to the session split. |
-| ADR-012 | *(absent)* | Numbering gap. This ADR does not reuse it. |
+| ADR-012 | [../adr/adr-0012-defer-toe-orbat-builder-requirement.md](../adr/adr-0012-defer-toe-orbat-builder-requirement.md) (outside docs/architecture) | Accepted 2026-06-20: defer formal requirements for a dedicated TO&E / ORBAT builder. Not reused. |
 | ADR-033 | this file | Proposes the S1–S8 `SimulationSession` partial-class split, and the Delegation namespace-cycle cuts. **Proposed**. |
 
 No partial-class split of `SimulationSession` is on `main`. This ADR is the proposal. A session file outside the set below is not a step.
@@ -183,7 +183,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 
 ### Negative
 
-- Several public types change namespace: `IHindsightOrderLogHook`, `CommsStateChangeRecord`, `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, and the weapon-advice cluster. In-repo references move with them. Out-of-repo source that names the old namespace breaks.
+- Several public types change namespace: `IHindsightOrderLogHook`, `CommsStateChangeRecord`, `CombatVfxProjection` (C4, `Projection` → `CombatEvents`), `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, and the weapon-advice cluster. In-repo references move with them. Out-of-repo source that names the old namespace breaks.
 - Partial files still compile as one type. GitNexus blast radius of `SimulationSession` does not shrink until a later, owner-named extraction. This ADR does not claim a blast-radius reduction.
 - `DelegationOrchestrator.cs` (654 physical lines on this SHA) is edited in C6 and C7. That edit is **NEEDS_OWNER**.
 
@@ -207,7 +207,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 - `ReplayGoldenSuiteTests` — 6/6. Hash `17144800277401907079`. No diff under `tests/regression/replay-golden-*`.
 - `NamespaceSccBaselineTests` green, with Delegation's multi-node SCC list equal to the post-step graph.
 - For SCC A/B/C implementation PRs: empty diff for `SimulationSession.cs` and `DelegationBridge.cs`.
-- For S1–S8: drg has approved that step's PR by number before any `SimulationSession` source change is in the pull request, the new file is one of the nine names above, and the tick script order is unchanged.
+- For S1–S8: drg has approved that step's PR by number before any `SimulationSession` source change is in the pull request, the new file is one of the nine names above, and the tick script order is unchanged; before any change to `SimulationSession` or its public orchestration contract, the PR runs `gitnexus impact` (upstream) on `SimulationSession` and cites the result in the description (frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) L16, L17, and L24: Decision items 1–2 and Operational).
 - For C6 and C7: drg has named that step.
 
 ## GDD Requirements Addressed
