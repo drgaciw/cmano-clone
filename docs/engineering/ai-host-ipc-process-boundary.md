@@ -1,0 +1,174 @@
+# AI host IPC process boundary — `MissionEditor.Cli` → `ProjectAegis.Ai.Host`
+
+> **ADR:** this is the process transport mandated by
+> [`adr-030-ai-host-boundary.md`](../architecture/adr-030-ai-host-boundary.md) (Accepted 2026-11-15) —
+> *"thin CLI verbs calling a separate `Ai.Host`"*, so provider SDKs and credentials never couple to
+> the authoring CLI. It closes the temporary in-process edge recorded in
+> [`waiver-mission-editor-cli-ai-host-2026-11-16.md`](../architecture/waivers/waiver-mission-editor-cli-ai-host-2026-11-16.md)
+> (**Exited** by DRG-772). The DTOs that cross it are frozen in
+> [ai-evidence-contracts.md](ai-evidence-contracts.md). The CLI verbs that drive it are in
+> [mission-editor-cli.md](mission-editor-cli.md).
+
+`ProjectAegis.Ai.Host` is a standalone `net11.0` **executable**. It is the only assembly allowed to
+reference `Microsoft.Extensions.AI` (ADR-030 §1). `ProjectAegis.MissionEditor.Cli` must **not**
+reference it in-process; instead the CLI spawns the host as a child `dotnet` process and talks to it
+over **stdin/stdout JSON** using the zero-dependency DTOs in `ProjectAegis.Ai.Contracts`. One process
+invocation handles exactly one verb (DRG-772).
+
+---
+
+## Topology
+
+```
+mission_plan_suggest --provider fake        aar_explain --enabled true
+   │  (MissionEditor.Cli)                       │  (MissionEditor.Cli)
+   ▼                                            ▼
+MissionPlanSuggestCommand.RunProviderFake   AarExplainCommand.RunAsync
+   └──────────────┬─────────────────────────────┘
+                  ▼
+   AiHostProcessClient.InvokeAsync(verb, request)      ← MissionEditor.Cli
+     • ResolveHostDllPath() + ResolveDotnetPath()
+     • Process.Start: dotnet ProjectAegis.Ai.Host.dll <verb>
+     • write request JSON to stdin, close stdin
+     • read last non-empty stdout line, 30 s timeout
+                  │  stdin: request JSON        ▲ stdout: one-line response frame
+                  ▼                             │
+   Program.Main → AiHostCliRunner.RunAsync(args, Console.In/Out/Error)   ← Ai.Host (child process)
+     switch (args[0]):
+       aar_explain          → AarExplainHostHandler.ExecuteAsync
+       mission_plan_suggest → MissionPlanSuggestHostHandler.Execute
+     (FakeChatClient / scripted only — never a paid provider)
+```
+
+## Components
+
+| Role | Type / file | Assembly |
+|------|-------------|----------|
+| CLI verb (AAR) | [`AarExplainCommand`](../../src/ProjectAegis.MissionEditor.Cli/AarExplainCommand.cs) | `MissionEditor.Cli` |
+| CLI verb (authoring) | [`MissionPlanSuggestCommand.RunProviderFake`](../../src/ProjectAegis.MissionEditor.Cli/MissionPlanSuggestCommand.cs) | `MissionEditor.Cli` |
+| IPC client | [`AiHostProcessClient`](../../src/ProjectAegis.MissionEditor.Cli/AiHostProcessClient.cs) (`.Default` is stateless) | `MissionEditor.Cli` |
+| Wire DTOs & verb names | [`AiHostIpcContracts.cs`](../../src/ProjectAegis.Ai.Contracts/AiHostIpcContracts.cs) (`AiHostIpcVerbs`, `AiHostAarExplainRequest`, `AiHostMissionPlanSuggestRequest`, `AiHostIpcResponse`) | `Ai.Contracts` |
+| Host entry point | [`Program.Main`](../../src/ProjectAegis.Ai.Host/Program.cs) → [`AiHostCliRunner.RunAsync`](../../src/ProjectAegis.Ai.Host/Cli/AiHostCliRunner.cs) | `Ai.Host` |
+| Host handlers | [`AarExplainHostHandler`](../../src/ProjectAegis.Ai.Host/Cli/AarExplainHostHandler.cs), [`MissionPlanSuggestHostHandler`](../../src/ProjectAegis.Ai.Host/Cli/MissionPlanSuggestHostHandler.cs) | `Ai.Host` |
+| Boundary enforcement | [`AiHostProcessBoundaryTests`](../../src/ProjectAegis.MissionEditor.Cli.Tests/AiHostProcessBoundaryTests.cs), `CsprojReferenceGraphPinTests` | tests |
+
+## Verbs
+
+Defined in `AiHostIpcVerbs`:
+
+| Verb | Request DTO | Handler | Purpose |
+|------|-------------|---------|---------|
+| `aar_explain` | `AiHostAarExplainRequest(EvidencePath, Enabled, ArtifactRoot, ScriptPath)` | `AarExplainHostHandler` | Opt-in after-action explain over exported JSONL evidence (DRG-744). Off unless `Enabled`. |
+| `mission_plan_suggest` | `AiHostMissionPlanSuggestRequest(Intent, FixtureCaseId, ScriptPath, …, AdditionalFixtureRoots)` | `MissionPlanSuggestHostHandler` | Opt-in `--provider fake` authoring proposal + op diff (DRG-747). Never applies. |
+
+> `mission_plan_suggest` **without** `--provider` stays a pure keyword stub in-process
+> (`MissionPlanSuggestCommand.Run`) and never crosses the boundary.
+
+---
+
+## Wire protocol
+
+1. **argv** — the child is launched as `dotnet ProjectAegis.Ai.Host.dll <verb>`; `args[0]` is the verb.
+2. **Request** — the client serializes the request DTO to compact JSON (UTF-8, no BOM) and writes it to
+   the child's **stdin**, then closes stdin. The host reads stdin to end. Property matching is
+   case-insensitive on the host (`PropertyNameCaseInsensitive = true`).
+3. **Response frame** — the host writes a single line of JSON to **stdout**: an `AiHostIpcResponse`
+   `{"ExitCode":<int>,"PayloadJson":"<escaped inner JSON>"}`. `PayloadJson` is itself a camelCase
+   object with at least `ok`, and on success the verb-specific result; on handler errors
+   `{ "ok": false, "code", "message", "details"? }`. The client reads the **last non-empty stdout
+   line** and surfaces `PayloadJson` on the CLI's own stdout, returning `ExitCode` as the CLI exit code.
+
+So the semantic exit code travels **inside** the response frame (`AiHostIpcResponse.ExitCode`), while
+the host *process* exits `0` whenever it produced a frame and `2` only for a framing failure (see below).
+
+## CLI usage
+
+```bash
+# After-action explain (fake client; grounded draft cites exported evidence IDs only)
+dotnet run --project src/ProjectAegis.MissionEditor.Cli -- aar_explain \
+  --evidence tests/ai-fixtures/aar-explain/evidence.jsonl --enabled true \
+  [--artifact-root out/] [--script draft.json]
+
+# Authoring proposal from a fixture case (proposal + op diff only; apply stays a separate verb)
+dotnet run --project src/ProjectAegis.MissionEditor.Cli -- mission_plan_suggest \
+  --intent "Blue patrol u1" --provider fake --fixture valid-draft
+
+# Authoring proposal from a provider script (requires both edit-version pins)
+dotnet run --project src/ProjectAegis.MissionEditor.Cli -- mission_plan_suggest \
+  --intent "Blue patrol u1" --provider fake --script draft.json \
+  --expected-edit-version 3 --current-edit-version 3
+```
+
+The host executable must be **built** first (the client locates its DLL, below):
+
+```bash
+dotnet build src/ProjectAegis.Ai.Host/ProjectAegis.Ai.Host.csproj
+```
+
+## Binary & runtime resolution (deterministic, no global `PATH`)
+
+`AiHostProcessClient` resolves both the host DLL and the `dotnet` host without relying on ambient
+`PATH`, so CI and the editor pick the same binaries. Override via environment variables:
+
+| Variable | Resolves | Fallback chain if unset |
+|----------|----------|-------------------------|
+| `AEGIS_AI_HOST_DLL` | `ProjectAegis.Ai.Host.dll` | co-located next to the CLI → `src/ProjectAegis.Ai.Host/bin/{Debug\|Release}/{tfm}/…` under any repo root (active config first, then the other, then `net11.0`) |
+| `AEGIS_DOTNET_HOST` | the `dotnet` muxer | `DOTNET_HOST_PATH` → current process if it is `dotnet` → `DOTNET_ROOT/dotnet` → `~/.dotnet/dotnet` → bare `dotnet` |
+
+A constructor overload (`new AiHostProcessClient(hostDllPath, dotnetExecutablePath, timeout)`) sets the
+same values explicitly; the default timeout is **30 s**.
+
+## Error & exit-code model
+
+**Client-side structured errors** (returned as `AiHostIpcResponse(ExitCode: 1, …)` with
+`{ "ok": false, "code", "message" }`):
+
+| `code` | Cause |
+|--------|-------|
+| `AI_HOST_UNAVAILABLE` | Host DLL not found, or the process failed to start. *Fix: build `Ai.Host` or set `AEGIS_AI_HOST_DLL`.* |
+| `AI_HOST_TIMEOUT` | No response within the timeout; the process tree is killed. |
+| `AI_HOST_ERROR` | Non-zero host process exit, empty/malformed frame, or unparseable response (stderr detail folded into `message`). |
+
+**Host framing exits** (`AiHostCliRunner`, process exit code): `0` after a verb dispatched and a frame
+was written (regardless of the handler's semantic result); `2` for a missing verb, empty stdin,
+unknown verb, or invalid request JSON (plain-text reason on **stderr**, no stdout frame → the client
+reports `AI_HOST_ERROR`).
+
+**Handler semantic exits** (carried in `AiHostIpcResponse.ExitCode`, surfaced as the CLI exit):
+`0` structured result (any generation status, including failure lanes) · `1` usage / missing evidence
+/ parse / not-found · `3` edit-version conflict (`CONFLICT`, `ScenarioEditVersionGuard.ConflictCode`)
+for `mission_plan_suggest` so a stale scenario revision is distinguishable from an ordinary error.
+
+## Constraints & invariants
+
+- **Fake / scripted clients only.** Both handlers touch `FakeChatClient` or a scripted client; no live
+  provider, no paid network, no credentials (ADR-030 §2; DRG-728 provider decision stays open).
+- **No in-process coupling.** `MissionEditor.Cli` must not `ProjectReference` `Ai.Host` or reference
+  `Microsoft.Extensions.AI`, and `Ai.Host` must never load into the CLI AppDomain — pinned by
+  `AiHostProcessBoundaryTests` and `CsprojReferenceGraphPinTests` (DRG-772).
+- **Proposal, never apply.** `mission_plan_suggest` yields a validated draft + op diff mapped to apply
+  verbs (`mission_add_patrol` / `…`); applying is always a separate, edit-version-pinned mission verb.
+- **Evidence text is untrusted** (ADR-030 §5): it is never executed; the authoring path stays free of
+  `Process.Start` — this host is the one sanctioned process boundary.
+- **Host dependencies:** `Ai.Contracts`, `Data`, `Delegation`, plus `Microsoft.Extensions.AI` and DI.
+  The CLI depends only on `Ai.Contracts` for the wire DTOs.
+
+## Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---------|--------------------|
+| `{"ok":false,"code":"AI_HOST_UNAVAILABLE"}` | Host not built. `dotnet build src/ProjectAegis.Ai.Host/…`, or point `AEGIS_AI_HOST_DLL` at the built DLL. |
+| `AI_HOST_ERROR` with `Unknown ProjectAegis.Ai.Host verb` | Verb string not in `AiHostIpcVerbs`; check the caller. |
+| `AI_HOST_TIMEOUT` | Handler hung or a huge evidence file; raise the client timeout or shrink the input. |
+| `CONFLICT` (exit `3`) on `mission_plan_suggest` | `--expected-edit-version` does not match the open scenario; re-pin to the current `metadata.editVersion`. |
+| `NOT_FOUND` for a fixture | Case missing under `tests/ai-fixtures/authoring/<case>/` (needs `provider-script.json`). |
+
+## See also
+
+| Topic | Doc |
+|-------|-----|
+| Host boundary / egress / envelope decision | [adr-030-ai-host-boundary.md](../architecture/adr-030-ai-host-boundary.md) |
+| Frozen wire DTOs (`Ai.Contracts`) | [ai-evidence-contracts.md](ai-evidence-contracts.md) |
+| CLI verbs, flags, JSON/exit-code contract | [mission-editor-cli.md](mission-editor-cli.md) |
+| In-process-edge waiver (Exited by DRG-772) | [waiver-mission-editor-cli-ai-host-2026-11-16.md](../architecture/waivers/waiver-mission-editor-cli-ai-host-2026-11-16.md) |
+| AI feature roadmap (Wave 0 → slices) | [2026-11-12-dotnet-11-ai-feature-integration.md](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md) |
