@@ -279,6 +279,9 @@ All in [`ContractRoundTripTests`](../../src/ProjectAegis.Ai.Contracts/test/Contr
 - [AI feature integration plan](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md) —
   the Wave 0 → slice 5 roadmap this assembly anchors (host boundary, egress rule, envelope,
   pending ADR-030).
+- [ai-host-ipc-process-boundary.md](ai-host-ipc-process-boundary.md) — the out-of-process
+  stdin/stdout JSON transport that carries these DTOs (including `AiHostIpcResponse`) between the
+  authoring CLI and the standalone `ProjectAegis.Ai.Host` executable.
 - [order-log-runtime.md](order-log-runtime.md) — the `IReadOnlyOrderLog` and `OrderLogEntry.SequenceId`
   that evidence IDs and kinds derive from.
 - [after-action-ledger-projection.md](after-action-ledger-projection.md) — the existing read-model that
