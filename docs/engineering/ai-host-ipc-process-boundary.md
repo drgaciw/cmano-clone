@@ -99,6 +99,37 @@ order** that the CLI populates them in. `string?` / `int?` / list fields are opt
 | 10 | `DbRef` | `string?` | `--db-ref` | Catalog/scenario DB reference. |
 | 11 | `AdditionalFixtureRoots` | `IReadOnlyList<string>?` | *(CLI-internal, not a flag)* | The client appends its co-located `ai-fixtures/authoring/` directory when present so fixtures resolve next to the built CLI. |
 
+#### Fixture-case input contract (`--fixture <caseId>`)
+
+In **fixture mode** (`--fixture <caseId>`) the host resolves the case directory under
+`tests/ai-fixtures/authoring/<caseId>/` (walking up from both the host/CLI base directory and the
+current directory; a directory only matches if it contains `provider-script.json`) and reads **three**
+files. A fourth, `expected.json`, is a Host.Tests golden assertion and is **not** read by the handler:
+
+| File | Read by handler | Supplies |
+|------|-----------------|----------|
+| `provider-script.json` | yes — required | the fake/scripted model draft (`AuthoringModelDraft`); never a live provider. If absent, the case directory is not recognized ⇒ `NOT_FOUND`. |
+| `case.json` | yes | the `openScenario` pin: `currentEditVersion`, `dbRef`, `allowedUnitIds`, `allowedTargetIds`, `supportedMissionTypes`. |
+| `request.json` | yes | `brief`, `idempotencyKey`, `expectedEditVersion`. |
+| `expected.json` | no | golden outcome shape (valid draft / diagnostics / conflict) for tests only. |
+
+A missing `case.json` or `request.json` also surfaces as `NOT_FOUND`. The `AuthoringProposeRequest` the
+handler builds resolves each field by **first-non-null precedence** (`MissionPlanSuggestHostHandler.LoadDraftAndRequest`):
+
+| Propose field | Precedence (first non-null wins) |
+|---------------|----------------------------------|
+| `Brief` | `request.json.brief` → `--intent` |
+| `ExpectedEditVersion` | `--expected-edit-version` → `request.json.expectedEditVersion` |
+| `CurrentEditVersion` | `--current-edit-version` → `case.json.openScenario.currentEditVersion` |
+| `IdempotencyKey` | `--idempotency-key` → `request.json.idempotencyKey` → `<caseId>` |
+| `AllowedUnitIds` / `AllowedTargetIds` / `SupportedMissionTypes` | the repeatable CLI flag when non-empty → the matching `case.json.openScenario` array → empty |
+| `DbRef` | `--db-ref` → `case.json.openScenario.dbRef` → `baltic_patrol` |
+
+Because the edit-version pins are sourced from the fixture files, `--fixture` mode does **not** require
+`--expected-edit-version` / `--current-edit-version` on the command line. `--script` mode has no fixture
+files and therefore **requires both pins** (omitting either yields `INVALID_SCRIPT`). File roles are also
+summarized in [`tests/ai-fixtures/authoring/README.md`](../../tests/ai-fixtures/authoring/README.md).
+
 **`AiHostIpcResponse`** (both verbs, stdout frame):
 
 | # | Field | Type | Notes |
@@ -259,7 +290,7 @@ for `mission_plan_suggest` so a stale scenario revision is distinguishable from 
 | `AI_HOST_ERROR` with `Unknown ProjectAegis.Ai.Host verb` | Verb string not in `AiHostIpcVerbs`; check the caller. |
 | `AI_HOST_TIMEOUT` | Handler hung or a huge evidence file; raise the client timeout or shrink the input. |
 | `CONFLICT` (exit `3`) on `mission_plan_suggest` | `--expected-edit-version` does not match the open scenario; re-pin to the current `metadata.editVersion`. |
-| `NOT_FOUND` for a fixture | Case missing under `tests/ai-fixtures/authoring/<case>/` (needs `provider-script.json`). |
+| `NOT_FOUND` for a fixture | Case missing under `tests/ai-fixtures/authoring/<case>/`, or the case is missing one of `provider-script.json` / `case.json` / `request.json` (see [Fixture-case input contract](#fixture-case-input-contract---fixture-caseid)). |
 
 ## See also
 
