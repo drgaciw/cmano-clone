@@ -1,10 +1,12 @@
 # Architecture docs
 
-Living architecture for Project Aegis. Start with [architecture.md](architecture.md) (assembly map + ADR index through ADR-031) and [architecture-traceability-index.md](architecture-traceability-index.md).
+Living architecture for Project Aegis. Start with [architecture.md](architecture.md) (assembly map + ADR index through ADR-033) and [architecture-traceability-index.md](architecture-traceability-index.md).
 
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
+| [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
+| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file partial split and Delegation namespace cycles | **Proposed** |
 
 ## ADR status-change convention (DRG-771 / CMA-28)
 

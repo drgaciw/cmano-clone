@@ -187,7 +187,7 @@ Full matrix: expand as each GDD is approved (`/create-architecture` continuation
 
 ## ADR Index
 
-Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status values below mirror each ADR file on this branch (ADR-023…026 **Deferred** via merged #875 / Lane B — index rows updated to match; this PR still does **not** edit those ADR Status lines). ADR status changes must use a separate docs-only PR — see [README.md](README.md).
+Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status values below mirror each ADR file on this branch (ADR-023…026 **Deferred** via merged #875 / Lane B — index rows updated to match; this PR still does **not** edit those ADR Status lines). ADR status changes must use a separate docs-only PR — see [README.md](README.md). Rows for ADR-032 and ADR-033 were added **2026-12-07** (DRG-775). ADR-032 was already **Accepted** in its own file; this row mirrors that file and does not change it. ADR-033 is **Proposed**.
 
 | ADR | Title | Status |
 |-----|-------|--------|
@@ -222,6 +222,8 @@ Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status value
 | [ADR-029](adr-029-h6-save-resume.md) | H6 save/resume vs DelegationBridge / SimulationSession | **Accepted** |
 | [ADR-030](adr-030-ai-host-boundary.md) | AI host boundary — assemblies, egress, envelope | **Accepted** |
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
+| [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
+| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file partial split and Delegation namespace cycles | **Proposed** |
 | [SimulationSession frozen hub](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) | SimulationSession frozen-hub addendum (Spirit 1) | Addendum |
 
 ## Engine Note
