@@ -134,7 +134,7 @@ are optional; `flag+` may be repeated.
 | `mission_update_ferry` | `--path`, `--edit-version`, `--id` | `[--unit U]+ [--destination D]`. |
 | `mission_add_support` | `--path`, `--edit-version`, `--id`, `--role` | `--role Tanker\|AEW\|EW`, `[--unit U]+ [--wp lat,lon]+`. |
 | `mission_delete` | `--path`, `--edit-version`, `--id` | Removes a mission. |
-| `mission_plan_suggest` | `--intent` | Heuristic intent→mission suggestions (stub; no LLM). |
+| `mission_plan_suggest` | `--intent` | Default: heuristic keyword→mission suggestions (in-process stub; no LLM; byte-stable). Opt-in `--provider fake` routes through the out-of-process AI host for a validated draft + op diff — see [AI host](#ai-host-out-of-process). |
 
 ### Event authoring (mutating → require `--edit-version`)
 
@@ -191,6 +191,71 @@ dependency-free text adapter for fully headless runs. Both satisfy the same roun
 |------|----------------|-------|
 | `gauntlet_oracle_eval` | `--csv` + exactly one of `--policy` / `--policy-dir` | Fail-closed post-batch oracle for the QA Gauntlet. `[--out oracle-eval.json]`. Filters CSV rows to each policy `id`, checks `gauntlet.expect` bounds + fingerprint gates; prints the JSON summary and **exits `0` iff every scenario passed, else `1`**. See [qa-gauntlet.md](qa-gauntlet.md). |
 
+### AI-assisted authoring (opt-in, out-of-process, fake-provider only)
+
+These verbs delegate across a process boundary to the standalone `ProjectAegis.Ai.Host`
+executable (**DRG-772 / ADR-030**); provider SDKs and credentials never live in the
+authoring CLI. **Fake / scripted clients only** — no paid provider is ever opened in this
+slice. See [AI host](#ai-host-out-of-process) for the IPC protocol, host resolution, and
+error codes.
+
+| Verb | Required flags | Notes |
+|------|----------------|-------|
+| `aar_explain` | `--evidence <evidence.jsonl>` | **Off by default — pass `--enabled true` to run the fake client.** `[--artifact-root DIR] [--script draft.json]`. After-action explain over an exported JSONL evidence file; quantitative values are copied from the source report, the model supplies prose + evidence IDs only. Exit `0` = structured result (including non-`Succeeded` generation statuses); `1` = usage / `MISSING_EVIDENCE` / `NOT_FOUND` / host failure. |
+| `mission_plan_suggest --provider fake` | `--intent` | Opt-in provider mode (only `--provider fake` is accepted; anything else → `PROVIDER_NOT_CONFIGURED`). `[--fixture CASE] [--script PATH] [--expected-edit-version N] [--current-edit-version N] [--allowed-unit U]+ [--allowed-target T]+ [--supported-mission-type M]+ [--idempotency-key K] [--db-ref REF]`. Returns a validated draft + op diff; **never applies** (apply stays a separate mission verb). |
+
+---
+
+## AI host (out-of-process)
+
+`aar_explain` and `mission_plan_suggest --provider fake` do **not** run AI in the CLI
+process. The CLI spawns the standalone **`ProjectAegis.Ai.Host`** executable
+(`net11.0`) and talks to it over a one-shot **stdin/stdout JSON** boundary
+([`AiHostProcessClient`](../../src/ProjectAegis.MissionEditor.Cli/AiHostProcessClient.cs) →
+[`AiHostCliRunner`](../../src/ProjectAegis.Ai.Host/Cli/AiHostCliRunner.cs), DTOs in
+[`AiHostIpcContracts`](../../src/ProjectAegis.Ai.Contracts/AiHostIpcContracts.cs)). This
+keeps provider packages, network egress, and credentials out of the authoring CLI and the
+Unity-bound assemblies — the boundary rationale is **[ADR-030](../architecture/adr-030-ai-host-boundary.md)**
+(see also the temporary in-process [waiver](../architecture/waivers/waiver-mission-editor-cli-ai-host-2026-11-16.md)).
+
+### Protocol
+
+1. The CLI resolves the host DLL and a `dotnet` host, then starts `dotnet <ProjectAegis.Ai.Host.dll> <verb>`.
+2. It writes the request DTO (one line of JSON) to the host's **stdin**, then closes stdin.
+3. The host runs the verb and writes a single-line `{ "ExitCode": N, "PayloadJson": "…" }`
+   frame to **stdout** (the frame is serialized with PascalCase property names; the client
+   reads it case-insensitively). The CLI reads the last non-empty stdout line and prints the
+   inner `PayloadJson` (the normal single-line `McpToolResult` envelope) to its own stdout.
+4. Default per-call timeout is **30s**; on timeout the host process is killed.
+
+Verb identifiers are `aar_explain` and `mission_plan_suggest`
+([`AiHostIpcVerbs`](../../src/ProjectAegis.Ai.Contracts/AiHostIpcContracts.cs)). The host
+exits `2` for a missing/unknown verb, empty stdin, or invalid IPC JSON.
+
+### Host & runtime resolution (no reliance on global PATH)
+
+`ProjectAegis.Ai.Host.dll` is located in this order, first hit wins:
+
+1. explicit path passed to the client (tests);
+2. `AEGIS_AI_HOST_DLL` environment variable (must point at an existing file);
+3. co-located next to the CLI (`AppContext.BaseDirectory`);
+4. `src/ProjectAegis.Ai.Host/bin/<Config>/<tfm>/ProjectAegis.Ai.Host.dll` under the repo
+   root — active build config first, then the other config, then a `net11.0` fallback.
+
+The `dotnet` host is resolved from `AEGIS_DOTNET_HOST` → `DOTNET_HOST_PATH` → the current
+process (if it is `dotnet`) → `DOTNET_ROOT` → `~/.dotnet` → bare `dotnet` on PATH.
+
+### Error codes (CLI-synthesized when the host can't be reached)
+
+| `code` | Meaning / fix |
+|--------|---------------|
+| `AI_HOST_UNAVAILABLE` | `ProjectAegis.Ai.Host.dll` was not found, or the process failed to start. Build the host (`dotnet build src/ProjectAegis.Ai.Host`) or set `AEGIS_AI_HOST_DLL`. |
+| `AI_HOST_TIMEOUT` | The host did not respond within the timeout (default 30s). |
+| `AI_HOST_ERROR` | The host exited non-zero or returned an empty/malformed IPC frame; the message carries the host's stderr. |
+
+All three surface as the usual `{ "ok": false, "code": …, "message": … }` envelope with
+exit `1`, so callers handle them like any other CLI failure.
+
 ---
 
 ## Examples
@@ -214,6 +279,14 @@ dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
 # 4. Undo the last change (version-guarded)
 dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
   scenario_undo --path scratch/demo.scenario.json --edit-version 2
+
+# 5. AI-assisted suggest via the out-of-process host (fake provider; proposal + diff, no apply)
+dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
+  mission_plan_suggest --intent "Blue patrol u1" --provider fake --fixture valid-draft
+
+# 6. After-action explain over exported evidence (opt-in; fake client)
+dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
+  aar_explain --evidence scratch/evidence.jsonl --enabled true
 ```
 
 ---
@@ -248,6 +321,10 @@ is validated in
 | Export/brief/publish returns exit `1` with no file | Validation is blocking — run `scenario_validate --path …` and clear the findings first. |
 | `event_validate` "unknown command" | `event_validate` is **not** a dispatched verb (its `EventValidateCommand` class exists but is unwired). Use `scenario_event_trace` for the read-only event debugger, and `scenario_validate` for the static-analysis findings. The mutating `event_add` / `event_update` / `event_delete` verbs **are** wired (CLI dispatch + MCP manifest). |
 | Missing-flag error is plain text, not JSON | Argument-validation errors go to **stderr** and return `1`; parse stdout for the JSON envelope. |
+| `code: "AI_HOST_UNAVAILABLE"` on an AI verb | `ProjectAegis.Ai.Host.dll` was not found or failed to start. Build the host (`dotnet build src/ProjectAegis.Ai.Host`) or set `AEGIS_AI_HOST_DLL` to the built DLL. See [AI host](#ai-host-out-of-process). |
+| `code: "AI_HOST_TIMEOUT"` | The out-of-process host exceeded the per-call timeout (default 30s). |
+| `code: "PROVIDER_NOT_CONFIGURED"` on `mission_plan_suggest` | Only `--provider fake` is supported in this slice; live providers/model/budget are owner-TBD. Drop `--provider` for the keyword stub, or pass `--provider fake`. |
+| `aar_explain` returns a "disabled" result | The verb is off by default; pass `--enabled true` to run the fake client. |
 
 ---
 
@@ -260,6 +337,8 @@ is validated in
 | Validation engine design | [`adr-008-mission-editor-validation-engine.md`](../architecture/adr-008-mission-editor-validation-engine.md) |
 | Headless-first command-driven UI | [`adr-010-headless-first-command-driven-ui.md`](../architecture/adr-010-headless-first-command-driven-ui.md) |
 | Platform Excel round-trip | [`adr-011-platform-editor-excel-roundtrip.md`](../architecture/adr-011-platform-editor-excel-roundtrip.md) |
+| AI host boundary (assemblies, egress, envelope) | [`adr-030-ai-host-boundary.md`](../architecture/adr-030-ai-host-boundary.md) |
+| AI evidence contracts / envelope | [`ai-evidence-contracts.md`](ai-evidence-contracts.md) |
 | QA Gauntlet oracle (`gauntlet_oracle_eval`) | [`qa-gauntlet.md`](qa-gauntlet.md) |
 | Requirement (Agentic Mission Editor) | [`Game-Requirements/requirements/11-Agentic-Mission-Editor.md`](../../Game-Requirements/requirements/11-Agentic-Mission-Editor.md) |
 | Build / test / CI-parity commands | [`../../README.md`](../../README.md), [`../../AGENTS.md`](../../AGENTS.md) |
