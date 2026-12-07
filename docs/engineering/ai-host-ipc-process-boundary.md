@@ -58,11 +58,53 @@ Defined in `AiHostIpcVerbs`:
 
 | Verb | Request DTO | Handler | Purpose |
 |------|-------------|---------|---------|
-| `aar_explain` | `AiHostAarExplainRequest(EvidencePath, Enabled, ArtifactRoot, ScriptPath)` | `AarExplainHostHandler` | Opt-in after-action explain over exported JSONL evidence (DRG-744). Off unless `Enabled`. |
-| `mission_plan_suggest` | `AiHostMissionPlanSuggestRequest(Intent, FixtureCaseId, ScriptPath, …, AdditionalFixtureRoots)` | `MissionPlanSuggestHostHandler` | Opt-in `--provider fake` authoring proposal + op diff (DRG-747). Never applies. |
+| `aar_explain` | `AiHostAarExplainRequest` | `AarExplainHostHandler` | Opt-in after-action explain over exported JSONL evidence (DRG-744). Off unless `Enabled`. |
+| `mission_plan_suggest` | `AiHostMissionPlanSuggestRequest` | `MissionPlanSuggestHostHandler` | Opt-in `--provider fake` authoring proposal + op diff (DRG-747). Never applies. |
 
 > `mission_plan_suggest` **without** `--provider` stays a pure keyword stub in-process
 > (`MissionPlanSuggestCommand.Run`) and never crosses the boundary.
+
+### Request & response DTOs (field-level)
+
+All three records live in [`AiHostIpcContracts.cs`](../../src/ProjectAegis.Ai.Contracts/AiHostIpcContracts.cs)
+(zero-dependency `Ai.Contracts`). On the wire they serialize as PascalCase JSON and the host reads them
+case-insensitively (`PropertyNameCaseInsensitive = true`); the **declaration order below is the record
+order** that the CLI populates them in. `string?` / `int?` / list fields are optional (omitted ⇒
+`null`). Each row names the CLI flag the client reads the value from (see
+[`Program.cs`](../../src/ProjectAegis.MissionEditor.Cli/Program.cs) `RunMissionPlanSuggest` and
+[`AarExplainCommand`](../../src/ProjectAegis.MissionEditor.Cli/AarExplainCommand.cs)).
+
+**`AiHostAarExplainRequest`** (verb `aar_explain`):
+
+| # | Field | Type | CLI source | Notes |
+|---|-------|------|-----------|-------|
+| 1 | `EvidencePath` | `string?` | `--evidence` | Path to the exported JSONL evidence file (client rejects a missing/absent file before spawning the host). |
+| 2 | `Enabled` | `bool` | `--enabled` | `false` ⇒ the host short-circuits before touching the fake client. |
+| 3 | `ArtifactRoot` | `string?` | `--artifact-root` | When set, the host publishes the artifact envelope under this directory. |
+| 4 | `ScriptPath` | `string?` | `--script` | Scripted assistant text (offline); absent ⇒ default fake client. |
+
+**`AiHostMissionPlanSuggestRequest`** (verb `mission_plan_suggest --provider fake`):
+
+| # | Field | Type | CLI source | Notes |
+|---|-------|------|-----------|-------|
+| 1 | `Intent` | `string` | `--intent` | Required natural-language intent. |
+| 2 | `FixtureCaseId` | `string?` | `--fixture` | Fixture-case mode; resolves `provider-script.json` under an authoring fixture root. |
+| 3 | `ScriptPath` | `string?` | `--script` | Provider-script mode; also requires both edit-version pins below. |
+| 4 | `ExpectedEditVersion` | `int?` | `--expected-edit-version` | Scenario revision the draft targets; a stale value yields `CONFLICT` (exit `3`). |
+| 5 | `CurrentEditVersion` | `int?` | `--current-edit-version` | The open scenario's current `metadata.editVersion`. |
+| 6 | `AllowedUnitIds` | `IReadOnlyList<string>?` | `--allowed-unit` (repeatable) | Allow-list for unit references in the draft. |
+| 7 | `AllowedTargetIds` | `IReadOnlyList<string>?` | `--allowed-target` (repeatable) | Allow-list for target references. |
+| 8 | `SupportedMissionTypes` | `IReadOnlyList<string>?` | `--supported-mission-type` (repeatable) | Mission types the draft may emit. |
+| 9 | `IdempotencyKey` | `string?` | `--idempotency-key` | Optional dedupe key; `MissionPlanSuggestCommand.DefaultScriptIdempotencyKey(intent)` (`cli-script-<fnv1a32(intent)>`) is the fallback for script mode. |
+| 10 | `DbRef` | `string?` | `--db-ref` | Catalog/scenario DB reference. |
+| 11 | `AdditionalFixtureRoots` | `IReadOnlyList<string>?` | *(CLI-internal, not a flag)* | The client appends its co-located `ai-fixtures/authoring/` directory when present so fixtures resolve next to the built CLI. |
+
+**`AiHostIpcResponse`** (both verbs, stdout frame):
+
+| # | Field | Type | Notes |
+|---|-------|------|-------|
+| 1 | `ExitCode` | `int` | The handler's semantic exit code, surfaced as the CLI exit (see [Error & exit-code model](#error--exit-code-model)). |
+| 2 | `PayloadJson` | `string` | Escaped inner camelCase JSON (`{ "ok": … }`); the client writes it to its own stdout. |
 
 ---
 
