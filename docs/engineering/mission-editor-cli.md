@@ -208,6 +208,8 @@ error codes.
 
 ## AI host (out-of-process)
 
+See the [IPC process-boundary runbook](ai-host-ipc-process-boundary.md) for transport, binary resolution, and troubleshooting.
+
 `aar_explain` and `mission_plan_suggest --provider fake` do **not** run AI in the CLI
 process. The CLI spawns the standalone **`ProjectAegis.Ai.Host`** executable
 (`net11.0`) and talks to it over a one-shot **stdin/stdout JSON** boundary
