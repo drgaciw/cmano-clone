@@ -107,7 +107,6 @@ with an `inputSchema`.
 | Topic | Doc |
 |-------|-----|
 | Full verb / flag / JSON-contract reference + troubleshooting | [`docs/engineering/mission-editor-cli.md`](../../docs/engineering/mission-editor-cli.md) |
-| AI host IPC boundary (`aar_explain` / `mission_plan_suggest --provider fake`) | [`docs/engineering/ai-host-ipc-process-boundary.md`](../../docs/engineering/ai-host-ipc-process-boundary.md) |
 | Quickstart (validate / brief / simulate / plan) | [`tools/mission-editor/README.md`](../../tools/mission-editor/README.md) |
 | Validation engine design | [`adr-008-mission-editor-validation-engine.md`](../../docs/architecture/adr-008-mission-editor-validation-engine.md) |
 | Headless-first command-driven UI | [`adr-010-headless-first-command-driven-ui.md`](../../docs/architecture/adr-010-headless-first-command-driven-ui.md) |

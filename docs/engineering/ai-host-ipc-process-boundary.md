@@ -17,6 +17,10 @@ invocation handles exactly one verb (DRG-772).
 
 ---
 
+## Why a separate process?
+
+The separate host keeps the AI library out of the CLI and its Unity build path. The CLI references the shared wire contracts and communicates with the host over standard input and output. The host is not part of the simulation tick. See [ADR-010](../architecture/adr-010-headless-first-command-driven-ui.md) for the presentation boundary and [ADR-001](../architecture/adr-001-sim-assembly-boundary.md) for the adapter boundary.
+
 ## Topology
 
 ```
@@ -282,6 +286,8 @@ for `mission_plan_suggest` so a stale scenario revision is distinguishable from 
 - **Host dependencies:** `Ai.Contracts`, `Data`, `Delegation`, plus `Microsoft.Extensions.AI` and DI.
   The CLI depends only on `Ai.Contracts` for the wire DTOs.
 
+The [host runner tests](../../src/ProjectAegis.Ai.Host.Tests/Cli/AiHostCliRunnerTests.cs) cover dispatch and reject malformed requests. The client boundary and project-reference tests listed above protect the separation between the two processes.
+
 ## Troubleshooting
 
 | Symptom | Likely cause / fix |
@@ -292,6 +298,8 @@ for `mission_plan_suggest` so a stale scenario revision is distinguishable from 
 | `CONFLICT` (exit `3`) on `mission_plan_suggest` | `--expected-edit-version` does not match the open scenario; re-pin to the current `metadata.editVersion`. |
 | `NOT_FOUND` for a fixture | Case missing under `tests/ai-fixtures/authoring/<case>/`, or the case is missing one of `provider-script.json` / `case.json` / `request.json` (see [Fixture-case input contract](#fixture-case-input-contract---fixture-caseid)). |
 
+A process exit code of `2` means the host rejected the invocation or request framing. Check that the caller supplied a supported verb and a single JSON object on standard input.
+
 ## See also
 
 | Topic | Doc |
@@ -301,3 +309,5 @@ for `mission_plan_suggest` so a stale scenario revision is distinguishable from 
 | CLI verbs, flags, JSON/exit-code contract | [mission-editor-cli.md](mission-editor-cli.md) |
 | In-process-edge waiver (Exited by DRG-772) | [waiver-mission-editor-cli-ai-host-2026-11-16.md](../architecture/waivers/waiver-mission-editor-cli-ai-host-2026-11-16.md) |
 | AI feature roadmap (Wave 0 → slices) | [2026-11-12-dotnet-11-ai-feature-integration.md](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md) |
+| CLI project overview | [MissionEditor.Cli README](../../src/ProjectAegis.MissionEditor.Cli/README.md) |
+| Authoring and adjudication overview | [scenario-ai-authoring-and-adjudication.md](scenario-ai-authoring-and-adjudication.md) |

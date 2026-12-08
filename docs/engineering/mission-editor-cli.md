@@ -134,25 +134,7 @@ are optional; `flag+` may be repeated.
 | `mission_update_ferry` | `--path`, `--edit-version`, `--id` | `[--unit U]+ [--destination D]`. |
 | `mission_add_support` | `--path`, `--edit-version`, `--id`, `--role` | `--role Tanker\|AEW\|EW`, `[--unit U]+ [--wp lat,lon]+`. |
 | `mission_delete` | `--path`, `--edit-version`, `--id` | Removes a mission. |
-| `mission_plan_suggest` | `--intent` | Heuristic intent→mission suggestions (stub; no LLM). Opt-in `--provider fake` instead delegates to the out-of-process AI host — see [AI host verbs](#ai-host-verbs-opt-in-out-of-process). |
-
-### AI host verbs (opt-in, out-of-process)
-
-Two verbs delegate across a **process boundary** to the standalone `ProjectAegis.Ai.Host`
-executable (DRG-772 / ADR-030): the CLI spawns `dotnet ProjectAegis.Ai.Host.dll <verb>` and
-talks to it over stdin/stdout JSON. They use **fake / scripted clients only** — never a live
-provider, no credentials — and the host must be **built first**
-(`dotnet build src/ProjectAegis.Ai.Host/ProjectAegis.Ai.Host.csproj`). Full transport, binary
-resolution (`AEGIS_AI_HOST_DLL` / `AEGIS_DOTNET_HOST`), and the structured error codes are in the
-[AI host IPC process-boundary runbook](ai-host-ipc-process-boundary.md).
-
-| Verb | Required flags | Notes |
-|------|----------------|-------|
-| `aar_explain` | `--evidence <evidence.jsonl>` | `[--enabled true]` (off unless `true`/`1`; when off the pipeline short-circuits before invoking the client), `[--artifact-root DIR]` (publishes the artifact envelope), `[--script draft.json]` (scripted assistant text). Grounded after-action draft that cites exported evidence IDs only. Exit `0` = structured result (**any** generation status, including the failure lanes); `1` = usage / missing evidence / IO / host failure. Never exits `3`. |
-| `mission_plan_suggest --provider fake` | `--intent`, `--provider fake`, and one of `--fixture <caseId>` / `--script <provider-script.json>` | `--script` mode also requires `--expected-edit-version N` **and** `--current-edit-version N`. Optional: `[--allowed-unit U]+ [--allowed-target T]+ [--supported-mission-type M]+ [--idempotency-key K] [--db-ref R]`. Yields a validated draft + op diff mapped to apply verbs (`mission_add_patrol` / …) — it **never applies**. Only `--provider fake` is accepted (`PROVIDER_NOT_CONFIGURED` otherwise). Exit `0` valid draft / `1` usage / not-found / invalid input / `3` `CONFLICT` on a stale `--expected-edit-version`. |
-
-> Without `--provider`, `mission_plan_suggest` stays the pure keyword stub above — in-process,
-> byte-stable, no host spawn.
+| `mission_plan_suggest` | `--intent` | Heuristic intent→mission suggestions (stub; no LLM). |
 
 ### Event authoring (mutating → require `--edit-version`)
 
@@ -234,21 +216,6 @@ dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
   scenario_undo --path scratch/demo.scenario.json --edit-version 2
 ```
 
-AI host verbs are opt-in and out-of-process — build the host first, then invoke the verb:
-
-```bash
-# Build the host once (the client locates its DLL without relying on global PATH)
-dotnet build src/ProjectAegis.Ai.Host/ProjectAegis.Ai.Host.csproj
-
-# After-action explain over exported evidence (fake client; cites evidence IDs only)
-dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
-  aar_explain --evidence tests/ai-fixtures/aar-explain/evidence.jsonl --enabled true
-
-# Fake authoring proposal from a fixture case (proposal + op diff only; never applies)
-dotnet run --project src/ProjectAegis.MissionEditor.Cli -- \
-  mission_plan_suggest --intent "Blue patrol u1" --provider fake --fixture valid-draft
-```
-
 ---
 
 ## MCP integration
@@ -281,8 +248,6 @@ is validated in
 | Export/brief/publish returns exit `1` with no file | Validation is blocking — run `scenario_validate --path …` and clear the findings first. |
 | `event_validate` "unknown command" | `event_validate` is **not** a dispatched verb (its `EventValidateCommand` class exists but is unwired). Use `scenario_event_trace` for the read-only event debugger, and `scenario_validate` for the static-analysis findings. The mutating `event_add` / `event_update` / `event_delete` verbs **are** wired (CLI dispatch + MCP manifest). |
 | Missing-flag error is plain text, not JSON | Argument-validation errors go to **stderr** and return `1`; parse stdout for the JSON envelope. |
-| `code: "AI_HOST_UNAVAILABLE"` / `AI_HOST_TIMEOUT` / `AI_HOST_ERROR` on `aar_explain` / `mission_plan_suggest --provider fake` | The `ProjectAegis.Ai.Host` executable is not built or not resolvable. Build it (`dotnet build src/ProjectAegis.Ai.Host/ProjectAegis.Ai.Host.csproj`) or set `AEGIS_AI_HOST_DLL`. See [ai-host-ipc-process-boundary.md](ai-host-ipc-process-boundary.md#error--exit-code-model). |
-| `code: "PROVIDER_NOT_CONFIGURED"` on `mission_plan_suggest` | Only `--provider fake` is supported; live providers/model/budget remain owner-TBD (DRG-728). Drop the flag for the keyword stub or pass `--provider fake`. |
 
 ---
 
@@ -291,7 +256,6 @@ is validated in
 | Topic | Doc |
 |-------|-----|
 | Assembly shape & conventions (co-located) | [`src/ProjectAegis.MissionEditor.Cli/README.md`](../../src/ProjectAegis.MissionEditor.Cli/README.md) |
-| AI host IPC boundary (`aar_explain` / `mission_plan_suggest --provider fake`) | [`ai-host-ipc-process-boundary.md`](ai-host-ipc-process-boundary.md) |
 | Quickstart (validate / brief / simulate / plan) | [`tools/mission-editor/README.md`](../../tools/mission-editor/README.md) |
 | Validation engine design | [`adr-008-mission-editor-validation-engine.md`](../architecture/adr-008-mission-editor-validation-engine.md) |
 | Headless-first command-driven UI | [`adr-010-headless-first-command-driven-ui.md`](../architecture/adr-010-headless-first-command-driven-ui.md) |

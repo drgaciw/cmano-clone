@@ -3,11 +3,8 @@
 > **ADR:** these DTOs cross the **process boundary to Unity / CLI clients**, so they sit under the
 > [`adr-010-headless-first-command-driven-ui.md`](../architecture/adr-010-headless-first-command-driven-ui.md) §2–3
 > presentation-client seam and the [`adr-001-sim-assembly-boundary.md`](../architecture/adr-001-sim-assembly-boundary.md)
-> adapter boundary. The host boundary, egress rule, and artifact envelope are ratified in
-> [**ADR-030**](../architecture/adr-030-ai-host-boundary.md) (Accepted 2026-11-15); the process
-> transport that carries these DTOs is the
-> [AI host IPC process-boundary runbook](ai-host-ipc-process-boundary.md). Origin:
-> the [AI feature plan](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md).
+> adapter boundary. The host boundary, egress rule, and artifact envelope are to be ratified as
+> **ADR-030** before Wave 1 merges (see the [AI feature plan](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md)).
 > Do **not** cite Git ADR-018 here (that is sensor side-picture / datalink).
 
 `ProjectAegis.Ai.Contracts` is the **Wave 0, track A (W0-A)** deliverable of the
@@ -40,8 +37,7 @@ Everything lives in the single namespace `ProjectAegis.Ai.Contracts` under
   assembly is the base case for that gate — it must stay package-free.
 - `IsPackable=false`.
 
-It is in `ProjectAegis.sln` as of DRG-735 (with `ProjectAegis.Ai.Contracts.Tests`), so the
-full-solution `dotnet build` / `dotnet test` covers it. To build and test it in isolation:
+It is **not yet in `ProjectAegis.sln`** (joins at DRG-735). Build and test it directly:
 
 ```bash
 dotnet build src/ProjectAegis.Ai.Contracts/ProjectAegis.Ai.Contracts.csproj
@@ -282,7 +278,7 @@ All in [`ContractRoundTripTests`](../../src/ProjectAegis.Ai.Contracts/test/Contr
 
 - [AI feature integration plan](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md) —
   the Wave 0 → slice 5 roadmap this assembly anchors (host boundary, egress rule, envelope,
-  ratified in [ADR-030](../architecture/adr-030-ai-host-boundary.md)).
+  pending ADR-030).
 - [order-log-runtime.md](order-log-runtime.md) — the `IReadOnlyOrderLog` and `OrderLogEntry.SequenceId`
   that evidence IDs and kinds derive from.
 - [after-action-ledger-projection.md](after-action-ledger-projection.md) — the existing read-model that
