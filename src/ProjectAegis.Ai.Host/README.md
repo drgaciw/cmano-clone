@@ -24,8 +24,9 @@ reference it in-process.
 
 **Dependencies:** `Ai.Contracts`, `Data`, `Delegation`, plus `Microsoft.Extensions.AI` + DI.
 
-**Fences:** in `ProjectAegis.sln`. No provider SDKs (fake / scripted clients only). No `Process.Start`
+**Fences:** In `ProjectAegis.sln` with `ProjectAegis.Ai.Host.Tests` (DRG-735). No provider SDKs (fake / scripted clients only). No `Process.Start`
 / `Process.Run*` from the host. No paid network calls.
 
 See also: [ADR-030 AI host boundary](../../docs/architecture/adr-030-ai-host-boundary.md) ·
-[frozen wire DTOs (`Ai.Contracts`)](../../docs/engineering/ai-evidence-contracts.md).
+[frozen wire DTOs (`Ai.Contracts`)](../../docs/engineering/ai-evidence-contracts.md) ·
+[AI host IPC process-boundary runbook](../../docs/engineering/ai-host-ipc-process-boundary.md).
