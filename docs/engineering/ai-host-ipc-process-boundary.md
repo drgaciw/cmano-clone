@@ -227,10 +227,10 @@ The host executable must be **built** first (the client locates its DLL, below):
 dotnet build src/ProjectAegis.Ai.Host/ProjectAegis.Ai.Host.csproj
 ```
 
-## Binary & runtime resolution (deterministic, no global `PATH`)
+## Binary & runtime resolution (`PATH` as the final fallback)
 
-`AiHostProcessClient` resolves both the host DLL and the `dotnet` host without relying on ambient
-`PATH`, so CI and the editor pick the same binaries. Override via environment variables:
+`AiHostProcessClient` locates the host DLL and the `dotnet` executable separately. It falls back
+to `dotnet` on `PATH` if the earlier runtime probes fail. Use the overrides to pin both binaries in CI and the editor.
 
 | Variable | Resolves | Fallback chain if unset |
 |----------|----------|-------------------------|
@@ -249,7 +249,7 @@ same values explicitly; the default timeout is **30 s**.
 |--------|-------|
 | `AI_HOST_UNAVAILABLE` | Host DLL not found, or the process failed to start. *Fix: build `Ai.Host` or set `AEGIS_AI_HOST_DLL`.* |
 | `AI_HOST_TIMEOUT` | No response within the timeout; the process tree is killed. |
-| `AI_HOST_ERROR` | Non-zero host process exit, empty/malformed frame, or unparseable response (stderr detail folded into `message`). |
+| `AI_HOST_ERROR` | For a non-zero process exit the client includes stderr when available. For an empty or malformed frame the client generates its own message. |
 
 **Host framing exits** (`AiHostCliRunner`, process exit code): `0` after a verb dispatched and a frame
 was written (regardless of the handler's semantic result); `2` for a missing verb, empty stdin,
