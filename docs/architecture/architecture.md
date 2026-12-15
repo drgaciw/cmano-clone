@@ -187,7 +187,7 @@ Full matrix: expand as each GDD is approved (`/create-architecture` continuation
 
 ## ADR Index
 
-Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status values below mirror each ADR file on this branch (ADR-023…026 **Deferred** via merged #875 / Lane B — index rows updated to match; this PR still does **not** edit those ADR Status lines). ADR status changes must use a separate docs-only PR — see [README.md](README.md).
+Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status values below mirror each ADR file on this branch (ADR-023…026 **Deferred** via merged #875 / Lane B — index rows updated to match; this PR still does **not** edit those ADR Status lines). ADR status changes must use a separate docs-only PR — see [README.md](README.md). Rows for ADR-032 and ADR-033 were added **2026-12-07** (DRG-775). ADR-032 was already **Accepted** in its own file; this row mirrors that file and does not change it. ADR-033 is **Proposed**.
 
 | ADR | Title | Status |
 |-----|-------|--------|
@@ -202,7 +202,7 @@ Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status value
 | [ADR-009](adr-009-combat-domain-validators.md) | Combat domain validators & damage order | **Accepted** (S26-09 stubs) |
 | [ADR-010](adr-010-headless-first-command-driven-ui.md) | Headless-first command-driven UI | **Accepted** |
 | [ADR-011](adr-011-platform-editor-excel-roundtrip.md) | Platform Editor — Excel round-trip on the write gate | **Accepted** |
-| ADR-012 | *(numbering gap — not a missing decision)* | — |
+| [ADR-012](../adr/adr-0012-defer-toe-orbat-builder-requirement.md) | Defer formal requirements for a dedicated TO&E / ORBAT builder (outside this folder; Accepted 2026-06-20; not reused by ADR-033) | **Accepted** |
 | [ADR-013](adr-013-cmo-scenario-import-policy.md) | CMO scenario import — legal/policy stance | **Proposed** |
 | [ADR-014](adr-014-lua-compatibility-scope.md) | Lua compatibility scope — typed DSL first | **Accepted** |
 | [ADR-015](adr-015-agent-authored-scenario-transparency.md) | Agent-authored scenario transparency labeling | **Accepted** |
@@ -222,6 +222,8 @@ Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status value
 | [ADR-029](adr-029-h6-save-resume.md) | H6 save/resume vs DelegationBridge / SimulationSession | **Accepted** |
 | [ADR-030](adr-030-ai-host-boundary.md) | AI host boundary — assemblies, egress, envelope | **Accepted** |
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
+| [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
+| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file split and Delegation namespace cycles | **Proposed** |
 | [SimulationSession frozen hub](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) | SimulationSession frozen-hub addendum (Spirit 1) | Addendum |
 
 ## Engine Note
