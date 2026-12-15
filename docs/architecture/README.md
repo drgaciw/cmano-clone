@@ -6,7 +6,7 @@ Living architecture for Project Aegis. Start with [architecture.md](architecture
 |-----|-------|--------|
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
 | [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
-| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file partial split and Delegation namespace cycles | **Proposed** |
+| [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file split and Delegation namespace cycles | **Proposed** |
 
 ## ADR status-change convention (DRG-771 / CMA-28)
 

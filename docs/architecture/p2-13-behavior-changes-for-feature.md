@@ -6,7 +6,7 @@ These changes would alter sim output, replay bytes, or player-visible command re
 
 Anything outside the closed partial-class file set is also not a plan step, even when it would not change a hash. A new collaborator type waits for a later owner-named ADR. If that extraction changes a logged field or the tick order, it is Feature work and it is listed here.
 
-Source-only namespace moves (`IHindsightOrderLogHook`, `CommsStateChangeRecord`, `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, the weapon-advice cluster) change the CLR namespace and break out-of-repo `using`s. They stay in the refactor lane when every field and verdict stays the same. C6 and C7 are still **NEEDS_OWNER** because they edit `DelegationOrchestrator`. That flag does not move them onto this list. They become Feature items only if a serializer or fingerprint starts depending on the old namespace, or if a method body changes.
+Source-only namespace moves (`IHindsightOrderLogHook`, `CommsStateChangeRecord`, `CombatVfxProjection`, `WeaponRecommendation`, `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, the weapon-advice cluster) change the CLR namespace and break out-of-repo `using`s. They stay in the refactor lane when every field and verdict stays the same. C6 and C7 are still **NEEDS_OWNER** because they edit `DelegationOrchestrator`. That flag does not move them onto this list. They become Feature items only if a serializer or fingerprint starts depending on the old namespace, or if a method body changes.
 
 ## Tick and bridge
 
