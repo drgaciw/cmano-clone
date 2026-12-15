@@ -14,8 +14,8 @@ drifts, rather than decaying into a stated-only rule.
 > `Wave3/Wave4*`) that assert documentation/requirement fidelity rather than code structure;
 > those are out of scope here.
 
-They are verified against source only — no gate edits product code, and none of them touch the
-hard-no areas (`DelegationBridge.Tick`, `CatalogWriteGate` writes, `SimulationSession`).
+Most gates scan source or project files. Build the product assemblies before running the suite.
+`NamespaceSccBaselineTests` reads metadata from the compiled DLLs. The gates leave product code unchanged.
 
 ---
 
@@ -25,10 +25,10 @@ hard-no areas (`DelegationBridge.Tick`, `CatalogWriteGate` writes, `SimulationSe
 |-------------------|----------|----------|-----------------------|
 | [`NamespaceSccBaselineTests`](../../src/ProjectAegis.Data.Tests/Architecture/NamespaceSccBaselineTests.cs) | No **new** intra-assembly namespace dependency cycle vs a frozen baseline | DRG-771 Lane C / CMA-30 | PE metadata of the **built** product DLLs |
 | [`CsprojReferenceGraphPinTests`](../../src/ProjectAegis.Data.Tests/Architecture/CsprojReferenceGraphPinTests.cs) | Exact `ProjectReference` set per headless csproj; no `UnityEngine`/`UnityEditor` on headless projects; `Ai.Contracts` has zero packages; MissionEditor.Cli holds no in-process `Ai.Host` reference | ADR-001 / ADR-006 / ADR-010 / ADR-030 (DRG-772) | `.csproj` XML scan |
-| [`AiHostBoundaryGateTests`](../../src/ProjectAegis.Data.Tests/Architecture/AiHostBoundaryGateTests.cs) | No AI/provider package on Unity-bound `netstandard2.1` projects; no AI DLL staged into Unity `Plugins/ProjectAegis`; no `HttpClient`/`Socket` on the Sim/Delegation tick path; no .NET 11 process-helpers on the authoring path | ADR-030 (DRG-733) | `.csproj` XML + source/DLL scan |
+| [`AiHostBoundaryGateTests`](../../src/ProjectAegis.Data.Tests/Architecture/AiHostBoundaryGateTests.cs) | No AI/provider package on Unity-bound `netstandard2.1` projects; no AI DLL staged into Unity `Plugins/ProjectAegis`; no `HttpClient`/`Socket` in Sim or Delegation C# files outside `Hindsight`, `bin` and `obj`; no .NET 11 process-helpers on the authoring path | ADR-030 (DRG-733) | `.csproj` XML + source/DLL scan |
 | [`NoDynamicExecutionGateTests`](../../src/ProjectAegis.Data.Tests/Architecture/NoDynamicExecutionGateTests.cs) | No Lua interpreter package; no dynamic code execution (`System.Reflection.Emit`, Roslyn `CSharpScript`, `Process.Start`, `eval(`) on the validation/authoring/export path | ADR-014 / req doc 11 NFR #19 | `.csproj` XML + source scan |
 | [`UnitySimImportForbidTests`](../../src/ProjectAegis.Data.Tests/Architecture/UnitySimImportForbidTests.cs) | No **new** `using ProjectAegis.Sim…` in Unity Runtime scripts; only a frozen allowlist may import Sim directly | ADR-010 projection boundary (DRG-771 Lane C / CMA-30) | Regex scan of `unity/…/Assets/Scripts/Runtime` |
-| [`DerivedOnlyInvariantTests`](../../src/ProjectAegis.Data.Tests/Architecture/DerivedOnlyInvariantTests.cs) | `editorState` is derived-only — never read by validation or headless sim entry points (EditorStateLint) | AME-2.4 / AC-9 | Source scan of known entry files |
+| [`DerivedOnlyInvariantTests`](../../src/ProjectAegis.Data.Tests/Architecture/DerivedOnlyInvariantTests.cs) | EditorStateLint checks for `editorState` reads in the three files listed in `KnownValidationEntryFiles` | AME-2.4 / AC-9 | Source scan of known entry files |
 
 All gates resolve repo paths by walking up from the test assembly's output directory, so they
 run identically from the IDE, `dotnet test`, and CI.
@@ -137,8 +137,8 @@ what CI runs; the targeted commands above are just faster for an inner loop.
   on headless projects and any `Ai.Host` in-process reference from the CLI (ADR-030 / DRG-772).
 - **`AiHostBoundaryGateTests`** — keeps AI/LLM surface off the engine-bound code: no AI provider
   package on the four Unity-bound `netstandard2.1` projects, no AI DLL in `Plugins/ProjectAegis`,
-  and **no `System.Net.Http`/`HttpClient`/`Socket` anywhere on the Sim or Delegation tick path**
-  (the optional `Delegation/Hindsight/` sidecar is the only exclusion).
+  and **no `System.Net.Http`/`HttpClient`/`Socket` in Sim or Delegation C# files**.
+  The scan includes helpers outside the tick path and excludes `Hindsight`, `bin` and `obj` directories.
 - **`NoDynamicExecutionGateTests`** — operationalizes "no arbitrary code execution in play mode":
   no Lua-interpreter package, and no `Reflection.Emit` / Roslyn scripting / `Process.Start` /
   `eval(` in the scenario validation, authoring, and export sources.
@@ -147,7 +147,8 @@ what CI runs; the targeted commands above are just faster for an inner loop.
   hosts are a frozen allowlist (`MapPlaceholderPanelHost`, `DelegationBridgeHost`); any *new*
   Runtime script that imports Sim fails the gate.
 - **`DerivedOnlyInvariantTests`** — EditorStateLint: the derived-only `editorState` must never be
-  read by validation or headless sim entry points (AME-2.4 / AC-9).
+  read by validation or headless sim entry points (AME-2.4 / AC-9). The test scans only the three
+  paths in `KnownValidationEntryFiles`. Add new entry files to that list to cover them.
 
 ---
 
