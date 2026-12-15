@@ -281,8 +281,8 @@ All in [`ContractRoundTripTests`](../../src/ProjectAegis.Ai.Contracts/test/Contr
 ## See also
 
 - [AI feature integration plan](../superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md) —
-  the Wave 0 → slice 5 roadmap this assembly anchors (host boundary, egress rule, envelope,
-  ratified in [ADR-030](../architecture/adr-030-ai-host-boundary.md)).
+  the Wave 0 → slice 5 roadmap this assembly anchors. [ADR-030](../architecture/adr-030-ai-host-boundary.md)
+  ratifies the host boundary, egress rule and envelope.
 - [order-log-runtime.md](order-log-runtime.md) — the `IReadOnlyOrderLog` and `OrderLogEntry.SequenceId`
   that evidence IDs and kinds derive from.
 - [after-action-ledger-projection.md](after-action-ledger-projection.md) — the existing read-model that
