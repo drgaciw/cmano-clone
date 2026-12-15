@@ -265,5 +265,6 @@ exact strings.
 | [scenario-document-authoring.md](scenario-document-authoring.md) | The `ScenarioDocumentDto` model + validation catalog these services draft and check. |
 | [scenario-authoring-host.md](scenario-authoring-host.md) | The interactive host, command bus, `ScenarioSemanticDiff`, and manifest publish. |
 | [mission-editor-cli.md](mission-editor-cli.md) | The `scenario_ai_scaffold` / `scenario_umpire_snapshot` CLI + MCP verbs. |
+| [ai-host-ipc-process-boundary.md](ai-host-ipc-process-boundary.md) | The out-of-process stdin/stdout JSON transport behind the opt-in `aar_explain` and `mission_plan_suggest --provider fake` AI-host verbs. |
 | [scenario-event-system.md](scenario-event-system.md) | Sibling authoring-time analysis surface (event static analyzer / debugger). |
 | [../architecture/adr-014-lua-compatibility-scope.md](../architecture/adr-014-lua-compatibility-scope.md) | The "no Lua / no dynamic execution in v1" decision behind the no-LLM contract. |
