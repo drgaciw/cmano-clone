@@ -1,0 +1,6 @@
+interface:
+  display_name: "Unity Editor evidence"
+  short_description: "Check Unity settings and test evidence"
+  default_prompt: "Use $unity-editor-evidence to review the supplied project settings and Editor report."
+policy:
+  allow_implicit_invocation: false
