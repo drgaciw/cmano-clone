@@ -201,8 +201,8 @@ error codes.
 
 | Verb | Required flags | Notes |
 |------|----------------|-------|
-| `aar_explain` | `--evidence <evidence.jsonl>` | **Off by default — pass `--enabled true` to run the fake client.** `[--artifact-root DIR] [--script draft.json]`. After-action explain over an exported JSONL evidence file; quantitative values are copied from the source report, the model supplies prose + evidence IDs only. Exit `0` = structured result (including non-`Succeeded` generation statuses); `1` = usage / `MISSING_EVIDENCE` / `NOT_FOUND` / host failure. |
-| `mission_plan_suggest --provider fake` | `--intent` | Opt-in provider mode (only `--provider fake` is accepted; anything else → `PROVIDER_NOT_CONFIGURED`). `[--fixture CASE] [--script PATH] [--expected-edit-version N] [--current-edit-version N] [--allowed-unit U]+ [--allowed-target T]+ [--supported-mission-type M]+ [--idempotency-key K] [--db-ref REF]`. Returns a validated draft + op diff; **never applies** (apply stays a separate mission verb). |
+| `aar_explain` | `--evidence <evidence.jsonl>` | **Off by default — pass `--enabled true` to run the fake client.** `[--artifact-root DIR] [--script draft.json]`. After-action explain over an exported JSONL evidence file; quantitative values are copied from the source report, the model supplies prose + evidence IDs only. Exit `0` = structured result (including non-`Succeeded` generation statuses); `1` = usage / `MISSING_EVIDENCE` / `NOT_FOUND` / `EVIDENCE_PARSE` (invalid or unreadable evidence JSONL) / host failure. |
+| `mission_plan_suggest --provider fake` | `--intent` | Opt-in provider mode (only `--provider fake` is accepted; anything else → `PROVIDER_NOT_CONFIGURED`). Supply `--fixture CASE` or `--script PATH`. Script mode requires both `--expected-edit-version N` and `--current-edit-version N`. A missing source or missing script pin returns `INVALID_SCRIPT`. Optional flags include `[--allowed-unit U]+ [--allowed-target T]+ [--supported-mission-type M]+ [--idempotency-key K] [--db-ref REF]`. Returns a validated draft + op diff; **never applies** (apply stays a separate mission verb). |
 
 ---
 
@@ -234,7 +234,7 @@ Verb identifiers are `aar_explain` and `mission_plan_suggest`
 ([`AiHostIpcVerbs`](../../src/ProjectAegis.Ai.Contracts/AiHostIpcContracts.cs)). The host
 exits `2` for a missing/unknown verb, empty stdin, or invalid IPC JSON.
 
-### Host & runtime resolution (no reliance on global PATH)
+### Host & runtime resolution (`PATH` as the final fallback)
 
 `ProjectAegis.Ai.Host.dll` is located in this order, first hit wins:
 
@@ -253,7 +253,7 @@ process (if it is `dotnet`) → `DOTNET_ROOT` → `~/.dotnet` → bare `dotnet` 
 |--------|---------------|
 | `AI_HOST_UNAVAILABLE` | `ProjectAegis.Ai.Host.dll` was not found, or the process failed to start. Build the host (`dotnet build src/ProjectAegis.Ai.Host`) or set `AEGIS_AI_HOST_DLL`. |
 | `AI_HOST_TIMEOUT` | The host did not respond within the timeout (default 30s). |
-| `AI_HOST_ERROR` | The host exited non-zero or returned an empty/malformed IPC frame; the message carries the host's stderr. |
+| `AI_HOST_ERROR` | For a non-zero exit the client includes host stderr when available. For an empty or malformed frame the client generates its own message. |
 
 All three surface as the usual `{ "ok": false, "code": …, "message": … }` envelope with
 exit `1`, so callers handle them like any other CLI failure.
