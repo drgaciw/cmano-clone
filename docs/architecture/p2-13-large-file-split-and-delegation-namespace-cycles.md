@@ -13,7 +13,7 @@ Relayed by Projects Manager (not drg's own words in the drafting chat):
 - 2026-12-07, 3:53 PM CT: "Have the P2-13 plan propose the SimulationSession partial-class split itself (S1–S8), each step still NEEDS_OWNER by PR."
 - Earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
 
-ADR-033 proposes S1–S8. That proposal does not depend on any other ADR. [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) is unrelated: it is the one-CI proposal (PR #888, still **Proposed**). ADR-032 is the accepted NUnit 5 decision and is also unrelated. ADR-012 stays unused, so this decision is numbered 033.
+ADR-033 proposes S1–S8. That proposal does not depend on any other ADR. [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) is unrelated: it is the one-CI proposal (PR #888, still **Proposed**). ADR-032 is the accepted NUnit 5 decision and is also unrelated. ADR-012 lives in `docs/adr/` ([adr-0012-defer-toe-orbat-builder-requirement.md](../adr/adr-0012-defer-toe-orbat-builder-requirement.md), Accepted 2026-06-20) and is not reused, so this decision is numbered 033.
 
 Each of S1–S8 is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. C6 and C7 stay **NEEDS_OWNER**: drg names each of those PRs before it starts. An empty diff on `SimulationSession.cs` and `DelegationBridge.cs` is still required on C6 and C7. It does not clear the flag. S0 and C1–C5 are not **NEEDS_OWNER**.
 
@@ -116,7 +116,7 @@ Closed file set. These names are the whole split. A file that is not in this tab
 
 ## Gate R
 
-Every step below, including test-only S0, merges only when all of these hold:
+Every step below, including test-only S0, merges only when items 1–7 hold. Item 8 applies to session steps S1–S8:
 
 1. `dotnet test src/ProjectAegis.Delegation.UnityAdapter.Tests/ProjectAegis.Delegation.UnityAdapter.Tests.csproj --filter ReplayGoldenSuiteTests` is 6/6. `ReplayGoldenRegressionCatalog.All` is six cases.
 2. Baltic production world hash stays `17144800277401907079` (pinned in `PlayDelegationGoldenPathTests`, `PlayEntryGoldenPathSmokeTests`, `SymbologyProfileSwitchHashSafetyTests`, `BalticCombatDomainsPolicyTests`, `CombatDomainsSmokePolicyTests`).
@@ -125,6 +125,7 @@ Every step below, including test-only S0, merges only when all of these hold:
 5. The tests named on that step are green.
 6. Cycle steps: `NamespaceSccBaselineTests` is green, the actual Delegation SCC is a subset of `namespace-scc-baseline.json`, and the diffs of `SimulationSession.cs` and `DelegationBridge.cs` are empty.
 7. Session partials: `RunExecutingTick` order above is unchanged, and the new file is one of the nine names.
+8. Before any change to `SimulationSession` or its public orchestration contract (session steps S1–S8, including S1's `SimulationSession.cs` edit): run `gitnexus impact` (upstream) on `SimulationSession` before the edit and cite the output in the PR description, per the frozen-hub addendum ([adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) L16, L17, and L24: Decision items 1–2 and Operational). drg's approval of the PR by number is the explicit approval the addendum requires when risk is HIGH or CRITICAL.
 
 ## Session steps
 
@@ -402,6 +403,7 @@ After C1–C3, SCC A has no multi-node component. Remaining one-way edges: Decis
 Projection → CombatEvents disappears. Elementary cycles 1–3 in SCC B break. Hold constants (`FireLineHoldSeconds` 4.0, `ImpactHoldSeconds` 6.0) stay on the moved class, values unchanged.
 
 - Tests before: `CombatVfxProjectionTests`.
+- Cross-assembly using: `src/ProjectAegis.Delegation.UnityAdapter/Bridge/CombatVfxFrameBridge.cs` calls `CombatVfxProjection.Project` and must take the new namespace in the same PR.
 - Risk: Low.
 - **Not NEEDS_OWNER.**
 
@@ -425,6 +427,7 @@ Precondition, checked with the same signature walk before the move: the moved se
 Projection → WeaponAdvice and ThreatAssessment → WeaponAdvice are one-way. ThreatAssessment → Projection (`EngagePreview`) stays. Cycle 4 breaks. SCC B is then a DAG into Projection.
 
 - Tests before: `AllocationPlanProjectionTests` and the threat-assessment projection tests that construct `WeaponRecommendation`.
+- Cross-assembly using: `src/ProjectAegis.Delegation.UnityAdapter/CommandReview/AdviceModels.cs` names `WeaponRecommendation` (`AdviceEvidenceSource.ThreatAssessment`, via `using ThreatAssessment;`) and must take the new namespace in the same PR.
 - Risk: Medium, because the cluster is a wide record. Mitigation is moving every field with it.
 - **Not NEEDS_OWNER.**
 
@@ -475,13 +478,13 @@ Verification gate: Gate R. Hash `17144800277401907079`. `ReplayGoldenSuiteTests`
 |------|-------------|-------|
 | S0 | No | New test file only |
 | S1 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.cs`, new `IUnitPositionSource.cs` |
-| S2 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Watch.cs` |
-| S3 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Logistics.cs` |
-| S4 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.CommsFeed.cs` |
-| S5 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.ReadModel.cs` |
-| S6 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.EngageLog.cs` |
-| S7 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Damage.cs` |
-| S8 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | `SimulationSession.Prime.cs` |
+| S2 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.Watch.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S3 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.Logistics.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S4 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.CommsFeed.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S5 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.ReadModel.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S6 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.EngageLog.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S7 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.Damage.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
+| S8 | **Yes.** drg approves the PR by number before any `SimulationSession` source lands | New `SimulationSession.Prime.cs` partial, plus `SimulationSession.cs` (member removal; the first partial adds `partial` to `public sealed class SimulationSession` at line 37) |
 | S9 | — | No edit. Bound only |
 | C1 | No, while session and bridge diffs are empty | `IHindsightOrderLogHook` namespace |
 | C2 | No, while session and bridge diffs are empty | `CommsStateChangeRecord` namespace |
