@@ -1,6 +1,13 @@
 ---
 name: test-helpers
-description: "Generate engine-specific test helper libraries for the project's test suite. Reads existing test patterns and produces tests/helpers/ with assertion utilities, factory functions, and mock objects tailored to the project's systems. Reduces boilerplate in new test files."
+description: >-
+  Generate test helper libraries for the project's test suite: reads existing
+  test patterns and produces tests/helpers/ with assertion utilities, factory
+  functions, and mock objects tailored to the project's systems to cut
+  boilerplate in new test files. Use when the user runs /test-helpers, asks to
+  "create test helpers", "scaffold test fixtures / factories", "add assertion
+  helpers", or "reduce test boilerplate", when multiple test files repeat the
+  same setup, or after /test-setup scaffolds the framework.
 argument-hint: "[system-name | all | scaffold]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write
@@ -16,7 +23,9 @@ and systems — so every developer writes less boilerplate and more assertions.
 
 **Output:** `tests/helpers/` directory with engine-specific helper files
 
-**When to run:**
+**When to run (triggers):**
+- User runs `/test-helpers` or asks to create or improve test helpers,
+  fixtures, factories, assertion utilities, or mocks
 - After `/test-setup` scaffolds the framework (first time)
 - When multiple test files repeat the same setup boilerplate
 - When starting to write tests for a new system
@@ -42,7 +51,14 @@ Read `.claude/docs/technical-preferences.md` and extract:
 - `Language:` value
 - `Framework:` from the Testing section
 
-If engine is not configured: "Engine not configured. Run `/setup-engine` first."
+If `Engine:` is `[TO BE CONFIGURED]`, do not stop — infer from the repository:
+- `ProjectAegis.sln` + `global.json` → `.NET / C# (xUnit)` (Project Aegis
+  primary; tests in `src/ProjectAegis.*.Tests/`)
+- `unity/ProjectAegis/ProjectSettings/ProjectVersion.txt` → Unity adapter layer
+  too
+
+Only when neither the config nor repo signals identify an engine:
+"Engine not configured. Run `/setup-engine` first."
 
 ---
 
@@ -52,6 +68,7 @@ Scan the test directory for patterns already in use:
 
 ```
 Glob pattern="tests/**/*_test.*" (all test files)
+Glob pattern="src/**/*Tests.cs"    (co-located .NET test projects)
 ```
 
 For a representative sample (up to 5 files), read the test files and extract:
@@ -71,6 +88,46 @@ Also read:
 ---
 
 ## 4. Generate Engine-Specific Helpers
+
+### .NET / C# (xUnit) — Project Aegis primary
+
+Project Aegis is a .NET 11 solution (`global.json`) with xUnit test projects
+co-located per source assembly (`src/ProjectAegis.*.Tests/`, e.g.
+`ProjectAegis.Sim.Tests`, `ProjectAegis.Delegation.Tests`) plus Unity adapter
+suites in `src/ProjectAegis.Delegation.UnityAdapter.Tests/`. Test classes are
+`[SystemUnderTest]Tests.cs`, methods `[Scenario]_[Expected]`. Keep helpers in a
+`Helpers/` folder of the owning test project (or `tests/helpers/` when shared),
+never add mutable `static` state, and always seed deterministic RNG with
+`SeededRng`.
+
+**Base helper** (`src/ProjectAegis.<Assembly>.Tests/Helpers/GameAssertions.cs`):
+
+```csharp
+using Xunit;
+
+/// <summary>Domain assertion helpers for Project Aegis xUnit tests.</summary>
+public static class GameAssertions
+{
+    /// <summary>Assert a value is within the inclusive range [min, max].</summary>
+    public static void AssertInRange(double value, double min, double max, string label = "value")
+    {
+        Assert.True(value >= min && value <= max,
+            $"{label} ({value}) is outside expected range [{min}, {max}]");
+    }
+
+    /// <summary>Assert floating-point output equals expected within epsilon.</summary>
+    public static void AssertApproximately(double expected, double actual, double epsilon = 1e-6)
+    {
+        Assert.InRange(actual, expected - epsilon, expected + epsilon);
+    }
+}
+```
+
+**Factory helper** (`.../Helpers/SimTestFactory.cs`): pure factory methods
+returning domain objects with explicit defaults; take a seed or `SeededRng`
+argument rather than letting time or ambient state choose one.
+
+---
 
 ### Godot 4 (GDUnit4 / GDScript)
 
@@ -308,8 +365,9 @@ Read the system's GDD to extract:
 - Formula variables and their bounds
 - Common test scenarios mentioned in Edge Cases
 
-Generate `tests/helpers/[system]_factory.[ext]` with factory functions
-specific to that system's objects.
+Generate `tests/helpers/[system]_factory.[ext]` (for `.NET / C#`, use
+`<Assembly>.Tests/Helpers/[System]TestFactory.cs` in the owning test project)
+with factory functions specific to that system's objects.
 
 Example pattern for a `combat` system (Godot/GDScript):
 
@@ -368,7 +426,9 @@ Ask: "May I write these helper files to `tests/helpers/`?"
 "Skipping `[path]` — already exists. Remove the file manually if you want it
 regenerated."
 
-After writing: Verdict: **COMPLETE** — helper files created.
+Verdict: **COMPLETE** — helper files created (or every requested file already
+existed, so nothing was overwritten). **BLOCKED** — user declined the write or
+no engine could be detected.
 
 "Helper files created. To use them in a test:
 - Godot: `class_name` is auto-imported — no explicit import needed

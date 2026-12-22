@@ -1,6 +1,12 @@
 ---
 name: test-setup
-description: "Scaffold the test framework and CI/CD pipeline for the project's engine. Creates the tests/ directory structure, engine-specific test runner configuration, and GitHub Actions workflow. Run once during Technical Setup phase before the first sprint begins."
+description: >-
+  Scaffold the test framework and CI/CD pipeline for the project's engine:
+  creates the tests/ directory layout, engine-specific test runner
+  configuration, and a GitHub Actions workflow so tests run on every push. Use
+  when the user runs /test-setup, asks to "set up tests", "bootstrap the test
+  framework", "scaffold test infrastructure", or "add a test runner / CI test
+  workflow", or when a gate check reports no test directory or CI workflow.
 argument-hint: "[force]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Bash, Write
@@ -20,18 +26,29 @@ A test framework installed at sprint four costs 3 sprints.
 
 **Output:** `tests/` directory structure + `.github/workflows/tests.yml`
 
+**When to run (triggers):** user runs `/test-setup` or asks to set up tests,
+bootstrap the test framework, scaffold test infrastructure, or add a test
+runner / CI test workflow; or a gate or architecture check reports no test
+directory or CI workflow. Run once during Technical Setup before implementation
+begins.
+
 ---
 
 ## Phase 1: Detect Engine and Existing State
 
 1. **Read engine config**:
    - Read `.claude/docs/technical-preferences.md` and extract the `Engine:` value.
-   - If engine is not configured (`[TO BE CONFIGURED]`), stop:
+   - If `Engine:` is `[TO BE CONFIGURED]`, infer from the repository before
+     stopping: `ProjectAegis.sln` + `global.json` → `.NET / C# (xUnit)`
+     (Project Aegis primary); `unity/ProjectAegis/ProjectSettings/ProjectVersion.txt`
+     → Unity rendering layer too.
+   - Only when neither the config nor the repo identifies an engine, stop:
      "Engine not configured. Run `/setup-engine` first, then re-run `/test-setup`."
 
 2. **Check for existing test infrastructure**:
    - Glob `tests/` — does the directory exist?
    - Glob `tests/unit/` and `tests/integration/` — do subdirectories exist?
+   - Glob `src/ProjectAegis.*.Tests/` — do co-located .NET test projects exist?
    - Glob `.github/workflows/` — does a CI workflow file exist?
    - Glob `tests/gdunit4_runner.gd` (Godot) or `tests/EditMode/` (Unity) or
      `Source/Tests/` (Unreal) for engine-specific artifacts.
@@ -71,6 +88,12 @@ tests/
 Estimated time: ~5 minutes to create all files.
 ```
 
+For `.NET / C#` repositories, do not create `tests/unit/` and
+`tests/integration/` beside co-located test projects — plan
+`src/ProjectAegis.<Assembly>.Tests/` (xUnit) and `tests/regression/` goldens
+instead, and extend existing `.github/workflows/dotnet-ci.yml` rather than
+adding a duplicate test workflow.
+
 Ask: "May I create these files? I will not overwrite any test files that
 already exist at these paths."
 
@@ -84,7 +107,7 @@ After approval, create the following files:
 
 ### `tests/README.md`
 
-```markdown
+````markdown
 # Test Infrastructure
 
 **Engine**: [engine name + version]
@@ -126,10 +149,28 @@ tests/
 
 Tests run automatically on every push to `main` and on every pull request.
 A failed test suite blocks merging.
-```
-```
+````
 
 ### Engine-specific files
+
+#### .NET / C# (`Engine: .NET`, Project Aegis)
+
+Project Aegis convention (AGENTS.md; hybrid layout S39-04 signed): xUnit test
+projects live beside their source assembly under
+`src/ProjectAegis.<Assembly>.Tests/` (`ProjectAegis.Sim.Tests`,
+`ProjectAegis.Delegation.Tests`, …), with Unity adapter suites in
+`src/ProjectAegis.Delegation.UnityAdapter.Tests/`. Golden fixtures live in
+`tests/regression/`; UAT, e2e, and AI fixture data in `tests/uat/`,
+`tests/e2e/`, `tests/ai-fixtures/`.
+
+Create only what is missing:
+- `tests/README.md` — document `dotnet test ProjectAegis.sln -v minimal`, the
+  test baseline floor (`production/test-floor.json`), naming
+  (`[SystemUnderTest]Tests.cs`, `[Scenario]_[Expected]`), and the hybrid layout.
+- Do **not** duplicate `tests/unit/` or `tests/integration/` when co-located
+  test projects exist.
+- `global.json` pins SDK `11.0.100` (`rollForward: latestFeature`); when
+  `dotnet` is not on `PATH`, use `$HOME/.dotnet/dotnet`.
 
 #### Godot 4 (`Engine: Godot`)
 
@@ -205,6 +246,36 @@ Test category naming: "MyGame.[System].[Feature]"
 ---
 
 ## Phase 4: Create CI/CD Workflow
+
+### .NET / C# (xUnit)
+
+Project Aegis already runs `.github/workflows/dotnet-ci.yml` (Buildkite-parity
+gate) and `.github/workflows/unity-ci.yml`; extend those instead of creating a
+second test workflow. For a new .NET repo, create `.github/workflows/tests.yml`:
+
+```yaml
+name: Automated Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Run dotnet test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet restore ProjectAegis.sln
+      - run: dotnet test ProjectAegis.sln -v minimal
+```
 
 ### Godot 4
 
@@ -407,8 +478,13 @@ Gate note: /gate-check Technical Setup → Pre-Production now requires:
 - .github/workflows/tests.yml
 - At least one example test file
 Run /test-setup and write one example test before advancing.
+For .NET repos, the equivalent evidence is co-located
+`src/ProjectAegis.*.Tests/` projects, `.github/workflows/dotnet-ci.yml`, and at
+least one passing `dotnet test` run.
 
-Verdict: **COMPLETE** — test framework scaffolded and CI/CD wired up.
+Verdict: **COMPLETE** — test framework scaffolded and CI/CD wired up (or
+verified already in place). **BLOCKED** — engine could not be determined, user
+declined the write, or a required file could not be created.
 ```
 
 ---
@@ -424,3 +500,11 @@ Verdict: **COMPLETE** — test framework scaffolded and CI/CD wired up.
   It means "create any missing files even if the directory already exists."
 - For Unity CI, note that the `UNITY_LICENSE` secret must be configured
   manually. Do not attempt to automate license management.
+
+## Next Steps
+
+- Run `/test-helpers` to scaffold assertion and factory helpers for the new
+  framework.
+- Run `/qa-plan sprint` before the first sprint to classify stories and set
+  evidence requirements.
+- Run `/gate-check` once the framework, README, and first example test exist.
