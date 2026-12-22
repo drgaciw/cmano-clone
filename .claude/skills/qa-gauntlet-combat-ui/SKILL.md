@@ -1,11 +1,13 @@
 ---
 name: qa-gauntlet-combat-ui
 description: >
-  QA Gauntlet specialist for combat-presentation Smoke/Pressure: headless Engage /
-  Kill / CombatDomains / magazine-salvo ReplayGolden filters. Not C2 Play Mode
+  QA Gauntlet combat-presentation Smoke/Pressure: headless Engage / Kill /
+  CombatDomains / magazine-salvo ReplayGolden filters. Not C2 Play Mode
   (qa-gauntlet-ui) and not Combat UX Slice B (DRG-165–170). Failures route to
-  /qa-gauntlet-remediation + UCA. Use when /qa-gauntlet-combat-ui,
-  /team-qa-gauntlet --mode combat-ui, or combat HUD/kill-chain chrome is in scope.
+  /qa-gauntlet-remediation + UCA. Use when the user runs /qa-gauntlet-combat-ui
+  or /team-qa-gauntlet --mode combat-ui, asks for "combat UI pressure",
+  "engage/kill presentation gates", or when combat HUD/kill-chain chrome is in
+  scope.
 argument-hint: "[--run-id <id>]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, Task

@@ -1,15 +1,16 @@
 ---
 name: team-qa-gauntlet
 description: >
-  Orchestrate the QA Gauntlet pressure-test team without bloating a single skill.
-  Routes to specialist skills: qa-gauntlet (ladder run), qa-gauntlet-ui (game UI
-  Smoke/Pressure), qa-gauntlet-combat-ui (engage/kill presentation),
+  Orchestrate the QA Gauntlet pressure-test team without bloating a single
+  skill. Routes to specialist skills: qa-gauntlet (ladder run), qa-gauntlet-ui
+  (game UI Smoke/Pressure), qa-gauntlet-combat-ui (engage/kill presentation),
   qa-gauntlet-mission-thread (concurrent-thread honesty),
   qa-gauntlet-agentic-resilience (quarantine / hard-gate contract),
   qa-gauntlet-forge (variance), qa-gauntlet-calibrate (saboteur),
-  qa-gauntlet-stress (orthogonal axes), qa-gauntlet-remediation (Phase D TDD + UCA).
-  Use when the user runs /team-qa-gauntlet, or asks for "gauntlet team",
-  "pressure-test team", "gauntlet UI", or multi-agent gauntlet dispatch.
+  qa-gauntlet-stress (orthogonal axes), qa-gauntlet-remediation (Phase D TDD +
+  UCA). Use when the user runs /team-qa-gauntlet, or asks for "gauntlet team",
+  "run the gauntlet team", "pressure-test team", "gauntlet UI", "which gauntlet
+  skill", or multi-agent gauntlet dispatch.
 argument-hint: "[--run-id <id>] [--mode full|ladder|ui|ui-smoke|combat-ui|mission-thread|agentic-resilience|forge|calibrate|stress] [--tiers N]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task, AskUserQuestion
@@ -91,6 +92,9 @@ LLM override `Passed=false` / `hardGatesPass=false`.
 
 Each specialist SKILL.md owns inputs, evidence paths, and entry/exit. This file only routes.
 
+Artifacts stay under `production/qa/gauntlet/<RUN_ID>/`; ask before writing outside
+that tree or editing tracked repo files.
+
 ## Parallel contract
 
 Follow `production/agentic/qa-skills-parallel-task-contract-2026-07-23.md`:
@@ -131,6 +135,9 @@ See AGENTS.md Unity / C# architecture skill section.
 - AAR cites latest calibrate report when forge/ladder ran.
 - Stress claimed ⇒ `qa-gauntlet-stress` proof gate evidence attached.
 - UI track never claims manual UAT complete.
+
+Verdict: **PASS** when every routed specialist gate is green; **FAIL** when a
+routed gate is red; **BLOCKED** when a specialist reports BLOCKED.
 
 ## See also
 

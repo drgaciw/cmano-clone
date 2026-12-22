@@ -1,6 +1,16 @@
 ---
 name: qa-gauntlet-calibrate
-description: Measure QA Gauntlet oracle sensitivity by running the saboteur mutant catalog — deliberately broken sim builds in throwaway worktrees must turn the ladder red. Use after oracle/expect/golden changes, after sim refactors, or monthly; or when the user asks to "calibrate the gauntlet", "run the saboteur", "check oracle kill rate", or "mutation-test the gauntlet". Team entry: /team-qa-gauntlet --mode calibrate.
+description: >-
+  QA Gauntlet oracle-sensitivity calibration via the saboteur mutant catalog —
+  deliberately broken sim builds in throwaway worktrees must turn the ladder red
+  (kill rate = caught defects / catchable defects). Use when the user runs
+  /qa-gauntlet-calibrate or /team-qa-gauntlet --mode calibrate; asks to "calibrate
+  the gauntlet", "run the saboteur", "check oracle kill rate", "mutation-test the
+  gauntlet", or "find oracle blind spots"; or after oracle/expect/golden changes,
+  sim refactors, or monthly.
+argument-hint: "[--mutants <id[,id...]>] [--keep-worktrees]"
+user-invocable: true
+allowed-tools: Read, Glob, Grep, Write, Bash, Task
 ---
 
 # QA Gauntlet Calibrate — Oracle Sensitivity (Saboteur)
@@ -67,11 +77,12 @@ and no survived defects.
 ## Read the report
 
 **Latest live calibration (cite in every `/qa-gauntlet` AAR):**
-`production/qa/gauntlet/calibration-2026-07-31-full-after-blindspot-close/`
-— kill rate **7/7**; exit 0 (blind spots 03/05/06 closed at report time; `06-emcon`
-may remain `expected-miss` in catalog until engine retrofit — follow catalog `role`).
+`production/qa/gauntlet/calibration-2026-12-21-full/`
+— kill rate **15/15**; exit 0 (all 15 `defect` mutants caught, `00-noop-comment`
+control survived; patches 01/02/04/14 refreshed 2026-12-21 for HEAD code drift).
 
-Priors: live-unity-replay 5/6; role-refresh 4/6; `calibration-2026-07-28*`.
+Priors: calibration-2026-07-31 7/7; live-unity-replay 5/6; role-refresh 4/6;
+`calibration-2026-07-28*`.
 
 `production/qa/gauntlet/calibration-<date>/report.md` (+ `report.json`):
 
@@ -80,9 +91,10 @@ Priors: live-unity-replay 5/6; role-refresh 4/6; `calibration-2026-07-28*`.
 - Every SURVIVED `defect` row is a named oracle blind spot: file
   `production/qa/bugs/BUG-oracle-blindspot-<mutant-id>.md` via the `bug-report`
   skill, quoting the report row. Do not delete the mutant.
-- `06-emcon-engage-bypass` (`role: expected-miss`) is a documented expected miss
-  until the EMCON retrofit lands — survival is tracked (exit OK, excluded from
-  kill-rate), not re-filed. When catchable, flip `role` to `defect`.
+- `06-emcon-engage-bypass` is now catchable (`gauntlet-t3-emcon-engage-block`) and
+  flipped to `role: defect` — caught as of 2026-12-21. `expected-miss` remains
+  valid for documented uncatchable defects: survival is tracked (exit OK, excluded
+  from kill-rate), not re-filed; flip `role` to `defect` once catchable.
 - `INVALID-MUTANT` (build failure) proves nothing: fix or remove the patch.
 
 ## Rules
@@ -95,6 +107,18 @@ Priors: live-unity-replay 5/6; role-refresh 4/6; `calibration-2026-07-28*`.
   and verify the mutant is caught before committing — procedure in
   `docs/superpowers/plans/2026-07-28-qa-gauntlet-effectiveness.md` Task 11.
 - Cite the latest kill rate (formula above) in every `/qa-gauntlet` AAR.
+
+## Verdict
+
+- **PASS** — exit 0: no survived `defect` mutants, no caught `control` /
+  `expected-miss` mutants, no invalid mutants.
+- **FAIL** — exit 1: a `defect` survived (oracle blind spot), a `control` or
+  `expected-miss` was caught, or a mutant is invalid.
+- **BLOCKED** — calibration-relevant paths are dirty or the baseline ladder is not
+  green at HEAD.
+
+Artifacts and reports stay under `production/qa/gauntlet/`; ask before writing
+outside that tree.
 
 ## See also
 

@@ -1,15 +1,16 @@
 ---
 name: qa-gauntlet-forge
 description: >
-  Complementary self-improving variance strategist for /qa-gauntlet. Owns
-  full-lifecycle scenario/platform/mission mutation: recall coverage + hard cases,
-  generate ephemeral candidates, score with a locked evaluator, auto-promote
-  winners into the repo corpus and data/scenarios, update recipe weights, and
-  retain learnings in Hindsight bank qa-gauntlet-forge. Use when the user runs
-  /qa-gauntlet-forge, or when /qa-gauntlet invokes forge at Phase pre, A0,
-  post-oracle, E, or Final AAR; also for "gauntlet forge", "scenario variance",
-  "mutation recipes", "pressure-test curriculum", or "promote gauntlet candidate".
-  Team entry: /team-qa-gauntlet. Stress axes: /qa-gauntlet-stress + stress-* recipes.
+  QA Gauntlet Forge — self-improving variance strategist for /qa-gauntlet. Owns
+  full-lifecycle scenario/platform/mission mutation: recall coverage + hard
+  cases, generate ephemeral candidates, score with a locked evaluator,
+  auto-promote winners into the repo corpus and data/scenarios, update recipe
+  weights, and retain learnings in Hindsight bank qa-gauntlet-forge. Use when the
+  user runs /qa-gauntlet-forge, or when /qa-gauntlet invokes forge at Phase pre,
+  A0, post-oracle, E, or Final AAR; also when the user asks for "gauntlet
+  forge", "run forge", "scenario variance", "mutation recipes", "pressure-test
+  curriculum", "promote gauntlet candidate", or "forge candidates". Team entry:
+  /team-qa-gauntlet. Stress axes: /qa-gauntlet-stress + stress-* recipes.
 argument-hint: "[--run-id <id>] [--tier N] [--phase pre|a0|post-oracle|e|final] [--max-candidates N=4]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task, AskUserQuestion
@@ -25,7 +26,9 @@ into the permanent corpus, and what to remember for the next run.
 **Autonomy:** same override as qa-gauntlet for writing scenario JSON, corpus
 artifacts, recipe weights, and commits on the QA branch. All CLAUDE.md /
 AGENTS.md rules remain binding (GitNexus impact before symbol edits,
-`detect_changes()` before commits, Graphite for stack work).
+`detect_changes()` before commits, Graphite for stack work). Outside a
+gauntlet/forge run, ask before writing outside
+`production/qa/gauntlet/<RUN_ID>/forge/` or the corpus paths above.
 
 **Hard invariants (never break):**
 
@@ -154,6 +157,10 @@ Required at: pre, a0, post-oracle, e, final.
 - `forge/promote-log.md` exists; stress-proof path when axes claimed.
 - Coverage non-decreasing on promotes; CI gauntlet-oracle smoke + ladder seeds.
 - Baltic v2 hash + DelegationBridge zero-touch.
+
+Verdict: **PASS** when all checks hold; **FAIL** when a hard gate (scorecard,
+stress proof, coverage non-decrease) is red; **BLOCKED** on CRITICAL corpus
+conflict, locked-eval stop, or a missing required report.
 
 ## See also
 

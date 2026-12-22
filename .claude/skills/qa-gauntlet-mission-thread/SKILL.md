@@ -1,11 +1,13 @@
 ---
 name: qa-gauntlet-mission-thread
 description: >
-  QA Gauntlet specialist for concurrent mission-thread honesty (T3 escort+strike,
-  T4 ASW/AAW, T5 multi-domain theater). Checks claimed threads against real
-  detection/engage lanes and timeline windows — not vocabulary-only intent.
-  Use when /qa-gauntlet-mission-thread, /team-qa-gauntlet --mode mission-thread,
-  or /qa-gauntlet A1/A2 on tiers ≥3.
+  QA Gauntlet specialist for concurrent mission-thread honesty (T3
+  escort+strike, T4 ASW/AAW, T5 multi-domain theater). Checks claimed threads
+  against real detection/engage lanes and timeline windows — not vocabulary-only
+  intent. Use when the user runs /qa-gauntlet-mission-thread or
+  /team-qa-gauntlet --mode mission-thread, asks to verify concurrent mission
+  threads or run the thread-honesty gate, or when /qa-gauntlet A1/A2 runs on
+  tiers ≥3.
 argument-hint: "[--run-id <id>] [--tier N] [--policy-dir PATH]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, Task

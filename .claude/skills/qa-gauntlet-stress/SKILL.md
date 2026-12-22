@@ -1,10 +1,12 @@
 ---
 name: qa-gauntlet-stress
 description: >
-  Orthogonal stress axes for QA Gauntlet: weapons, ew, logistics layered onto any tier.
-  Plans pairwise matrix, derives stressed/control policies, runs proof gate
-  (differential-token / differential-aggregate / config-only). Use when /qa-gauntlet-stress,
-  /team-qa-gauntlet --mode stress, or axes are claimed in a ladder/forge run.
+  QA Gauntlet stress axes — weapons, EW, and logistics layered onto any ladder
+  tier: plan the pairwise matrix, derive stressed + control policies, and run the
+  proof gate (differential-token / differential-aggregate / config-only). Use
+  when the user runs /qa-gauntlet-stress or /team-qa-gauntlet --mode stress, asks
+  to add "stress axes", "weapons/EW/logistics pressure", or "stress proof gate",
+  or when axes are claimed in a ladder/forge run.
 argument-hint: "[--run-id <id>] [--tiers 1,2,3,4,5] [--max-configs 24] [--evidence PATH]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, Task
@@ -16,6 +18,9 @@ allowed-tools: Read, Glob, Grep, Write, Bash, Task
 **Catalog:** `production/qa/gauntlet/corpus/stress-axes.yaml`
 
 Tiers own mission/platform complexity. **Axes own pressure** and compose with any tier.
+
+Artifacts stay under `production/qa/gauntlet/<RUN_ID>/`; ask before writing outside
+that tree.
 
 ## Axes (do not invent modes)
 
@@ -61,6 +66,15 @@ python3 tools/qa-gauntlet/gate_stress_proof.py --evidence path/to/evidence.json 
 # multi-claim: --axis weapons --axis ew
 # or STRESS_PROOF_EVIDENCE=… tools/qa-gauntlet/run-gauntlet.sh --run-id <id>
 ```
+
+## Verdict
+
+- **PASS** — every claimed non-`config-only` axis is proven against its control
+  sibling (`weapons` strict increase; `ew` differential-aggregate).
+- **FAIL** — a claimed axis is unproven, downgraded to presence-only, or missing
+  its control sibling.
+- **BLOCKED** — evidence or control policies are missing; `logistics` is always
+  reported `config-only / unproven`.
 
 ## Forge integration
 

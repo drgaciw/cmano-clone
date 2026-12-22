@@ -1,12 +1,13 @@
 ---
 name: qa-gauntlet-ui
 description: >
-  Game UI Smoke/Pressure track for QA Gauntlet: headless PlayMode + C2/Presentation
-  filters, ReplayGolden, Unity Editor C2 Play Mode signoffs (×5), artifact AAR.
-  Failures route to /qa-gauntlet-remediation + UCA. Manual UAT stays on /team-qa /
-  /smoke-check. Use when /qa-gauntlet-ui, /team-qa-gauntlet --mode ui|ui-smoke,
-  or the user asks for "gauntlet UI", "C2 Play Mode pressure", or "UI smoke gauntlet".
-argument-hint: "[--run-id <id>] [--unity-version 6000.3.14f1] [--skip-signoff]"
+  QA Gauntlet UI track — headless PlayMode + C2/Presentation filters,
+  ReplayGolden, Unity Editor C2 Play Mode signoffs (×5), artifact AAR. Failures
+  route to /qa-gauntlet-remediation + UCA. Manual UAT stays on /team-qa /
+  /smoke-check. Use when the user runs /qa-gauntlet-ui or /team-qa-gauntlet
+  --mode ui|ui-smoke, asks for "gauntlet UI", "UI smoke gauntlet", "game UI
+  smoke/pressure", "C2 Play Mode pressure", or "C2 Play Mode signoff".
+argument-hint: "[--run-id <id>] [--unity-version <ver>] [--skip-signoff]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task
 ---
@@ -45,6 +46,9 @@ RUN_DIR = production/qa/gauntlet/<RUN_ID>/
 
 Create at start: `ui/`, `ui/signoff/`, `run-id.txt`, `git-sha.txt`, `branch.txt`,
 `manifest.yaml` (fill verdict at end), `AAR.md` (from template below).
+
+Artifacts stay under `production/qa/gauntlet/<RUN_ID>/`; ask before writing outside
+that tree.
 
 ## Package (hard-coded — do not freestyle)
 
@@ -98,7 +102,8 @@ for the family may be higher (e.g. 17) — never treat a 0-discovery green as PA
 ### 3) Unity Editor C2 Play Mode signoffs (×5)
 
 Editor: Hub version **must** match `unity/ProjectAegis/ProjectSettings/ProjectVersion.txt`
-(pinned `6000.3.14f1`). Default path Linux: `$HOME/Unity/Hub/Editor/<ver>/Editor/Unity`.
+(do not hardcode a version — the snippet below reads it as `$VER`). Default path
+Linux: `$HOME/Unity/Hub/Editor/<ver>/Editor/Unity`.
 
 ```bash
 VER="$(awk -F': ' '/^m_EditorVersion:/{print $2; exit}' unity/ProjectAegis/ProjectSettings/ProjectVersion.txt)"

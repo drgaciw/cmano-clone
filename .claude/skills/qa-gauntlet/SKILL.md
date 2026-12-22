@@ -1,17 +1,19 @@
 ---
 name: qa-gauntlet
 description: >
-  Autonomous headless QA loop for Project Aegis: generate scenarios of escalating
-  complexity (mission type, platform mix, victory conditions, events, ROE, EMCON)
-  grounded in the platform catalog DB, run them through the batch sim harness, and
-  remediate every defect via TDD. Runs a fixed 5-tier ladder unattended, commits
-  fixes to a QA branch, and delivers a full AAR. Use when the user runs
-  /qa-gauntlet, or asks for "QA gauntlet", "escalating complexity QA", "tiered
-  scenario stress test", "autonomous sim QA loop", "batch sim defect remediation",
-  or "gauntlet AAR". Companions: /qa-gauntlet-forge, /qa-gauntlet-stress,
-  /qa-gauntlet-remediation, /qa-gauntlet-calibrate, /qa-gauntlet-ui,
-  /qa-gauntlet-mission-thread, /qa-gauntlet-agentic-resilience,
-  /qa-gauntlet-combat-ui; team entry /team-qa-gauntlet.
+  QA Gauntlet — autonomous headless QA loop for Project Aegis: generate scenarios
+  of escalating complexity (mission type, platform mix, victory conditions,
+  events, ROE, EMCON) grounded in the platform catalog DB, run them through the
+  batch sim harness, and remediate every defect via TDD. Runs a fixed 5-tier
+  ladder unattended, commits fixes to a QA branch, and delivers a full AAR. Use
+  when the user runs /qa-gauntlet, or asks to "run the QA gauntlet" or "run the
+  gauntlet", for "escalating complexity QA", "tiered scenario stress test",
+  "autonomous sim QA loop", "batch sim defect remediation", "sim QA ladder",
+  "fix gauntlet failures", or "gauntlet AAR". Companions: /qa-gauntlet-forge,
+  /qa-gauntlet-stress, /qa-gauntlet-remediation, /qa-gauntlet-calibrate,
+  /qa-gauntlet-ui, /qa-gauntlet-mission-thread,
+  /qa-gauntlet-agentic-resilience, /qa-gauntlet-combat-ui; team entry
+  /team-qa-gauntlet.
 argument-hint: "[--tiers N=5] [--scenarios-per-tier N=4] [--seeds 42,7,123] [--max-fix-attempts 3] [--resume <run-id>]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task, AskUserQuestion
@@ -25,6 +27,7 @@ Design Principle: you MAY write scenario files, tests, and fixes, and commit to 
 QA branch without per-change approval. All other CLAUDE.md / AGENTS.md rules remain
 binding — especially GitNexus impact analysis before every symbol edit,
 `detect_changes()` before every commit, and Graphite (`gt`) for all branch work.
+Outside a `/qa-gauntlet` run, ask before writing any file.
 
 **Team (avoid skill bloat):** multi-agent entry is `/team-qa-gauntlet`. Specialists:
 `/qa-gauntlet-forge` (variance), `/qa-gauntlet-stress` (orthogonal axes),
@@ -340,12 +343,16 @@ After tier 5 (or an unrecoverable halt):
 
 1. `/qa-gauntlet-forge --run-id <RUN_ID> --phase final` — require `forge/promote-log.md`
    if forge ran.
-2. AAR must include: "Last oracle calibration: **2026-07-31**, kill rate **7/7**
-   (`production/qa/gauntlet/calibration-2026-07-31-full-after-blindspot-close/report.md`)"
+2. AAR must include: "Last oracle calibration: **2026-12-21**, kill rate **15/15**
+   (`production/qa/gauntlet/calibration-2026-12-21-full/report.md`)"
    — run `/qa-gauntlet-calibrate` if oracles/goldens changed since that report.
 3. Defect class counts table; qa-lead sign-off; `detect_changes` vs main.
 4. `gt submit --stack --no-interactive` if fixes/promotions committed; do NOT merge.
 5. List every `QUARANTINED-CRITICAL` item for humans.
+
+Run verdict: **PASS** (all tiers green), **FAIL** (a tier failed with remediation
+budget exhausted), or **BLOCKED** (a hard preflight gate is red or the run halted
+unrecoverably).
 
 ## Hard rules recap
 

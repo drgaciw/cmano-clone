@@ -1,10 +1,13 @@
 ---
 name: qa-gauntlet-remediation
 description: >
-  Phase D TDD remediation for QA Gauntlet defects. Classifies sim-code vs scenario-data
-  vs oracle vs flaky; enforces GitNexus impact, failing tests first, and unity-csharp-architect
-  pr-finish when Surface is presentation (UnityAdapter bridges / C2). Use when /qa-gauntlet-remediation,
-  or when /qa-gauntlet Phase D / team-qa-gauntlet dispatches a defect fix.
+  QA Gauntlet Phase D TDD remediation for defects. Classifies sim-code vs
+  scenario-data vs oracle vs flaky; enforces GitNexus impact, failing tests
+  first, and unity-csharp-architect pr-finish when the Surface is presentation
+  (UnityAdapter bridges / C2). Use when the user runs /qa-gauntlet-remediation,
+  when /qa-gauntlet Phase D or /team-qa-gauntlet dispatches a defect fix, or asks
+  to remediate a gauntlet defect, fix a failing gauntlet scenario, or apply the
+  UCA gate to a presentation fix.
 argument-hint: "[--defect-id <id>] [--surface <path>] [--max-fix-attempts 3]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task
@@ -55,6 +58,16 @@ Sim/data-only defects do **not** require UCA.
 
 Contract: `production/agentic/qa-skills-parallel-task-contract-2026-07-23.md`.
 Disjoint impact only; worktrees under `.worktrees/`; **serial merge** + re-verify.
+
+## Verdict
+
+- **PASS** — fix verified: failing test green, full suite ≥ floor, scenario × seeds re-run green.
+- **FAIL** — fix unproven or `--max-fix-attempts` exhausted (revert and quarantine).
+- **BLOCKED** — GitNexus CRITICAL impact (quarantine, do not edit) or no test seam.
+
+Autonomy: inside a `/qa-gauntlet` run this skill inherits the gauntlet autonomy
+override and commits fixes to the QA branch; otherwise ask before writing outside
+`production/qa/gauntlet/<RUN_ID>/`.
 
 ## Never
 

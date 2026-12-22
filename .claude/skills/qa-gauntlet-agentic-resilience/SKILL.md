@@ -1,11 +1,14 @@
 ---
 name: qa-gauntlet-agentic-resilience
 description: >
-  QA Gauntlet specialist for agentic-run resilience: GitNexus CRITICAL quarantine,
-  max-fix-attempts, parallel-task BLOCKED, hard-gate never-LLM-override, stalled
-  Task/worktree isolation. Distinct from weapons/ew/logistics stress axes.
-  Use when /qa-gauntlet-agentic-resilience, /team-qa-gauntlet --mode agentic-resilience,
-  or /qa-gauntlet Phase D / Final AAR needs quarantine contract.
+  QA Gauntlet specialist for agentic-run resilience: GitNexus CRITICAL
+  quarantine, max-fix-attempts, parallel-task BLOCKED, hard-gate
+  never-LLM-override, stalled Task/worktree isolation. Distinct from
+  weapons/ew/logistics stress axes. Use when the user runs
+  /qa-gauntlet-agentic-resilience or /team-qa-gauntlet --mode
+  agentic-resilience, asks to quarantine a CRITICAL defect, check a hard-gate
+  override or a stalled/BLOCKED task, or when /qa-gauntlet Phase D / Final AAR
+  needs the quarantine contract.
 argument-hint: "[--run-id <id>] [--tier N] [--defect-id <id>]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Bash, Task
