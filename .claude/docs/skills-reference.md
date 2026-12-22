@@ -60,18 +60,18 @@
 | `/story-done` | 8-phase completion review after implementation; updates story file, surfaces next story |
 | `/estimate` | Structured effort estimate with complexity, dependencies, and risk breakdown |
 
-## C# Development (Unity)
+## C# Development (.NET 11 / Unity adapter)
 
-Role-oriented Unity C# workflows spanning the code SDLC. Each routes to its
-paired specialist agent.
+Role-oriented C# workflows spanning the code SDLC for Project Aegis's .NET 11
+core and the Unity adapter edge. Each routes to its paired specialist agent.
 
 | Command | Purpose |
 |---------|---------|
-| `/c-sharp-architect` | Design a Unity C# system's architecture — asmdef/namespace layout, DI strategy, class & interface contracts, pattern selection |
-| `/c-sharp-engineer` | Implement a Unity C# feature from an approved story + architecture contract, following the project's C# standards |
-| `/c-sharp-test-engineer` | Author Unity Test Framework (NUnit) EditMode/PlayMode tests (or `dotnet test` for plain .NET), map coverage to acceptance criteria, run the suite |
-| `/c-sharp-devops-engineer` | Set up/maintain the .NET + Unity build & CI/CD pipeline (dotnet/MSBuild, batchmode builds, game-ci, packaging) with a blocking test gate |
-| `/c-sharp-reviewer` | Unity-aware C# code review — GC/allocations, async/disposal, nullable, lifecycle, SOLID, contract adherence |
+| `/c-sharp-architect` | Design a Project Aegis C# system's architecture — project/asmdef/namespace layout, DI seams, contracts, pattern selection, architecture sketch/ADR |
+| `/c-sharp-engineer` | Implement Project Aegis .NET 11 / Unity-adapter C# from an approved story, architecture sketch, or failing xUnit test — plain systems in `src/ProjectAegis.*`, MonoBehaviours at the Unity edge |
+| `/c-sharp-test-engineer` | Author xUnit tests on net11.0 co-located under `src/ProjectAegis.*.Tests` (plus Unity adapter / PlayModeSmoke / ReplayGolden suites) — RED-first TDD, map coverage to acceptance criteria, run the suite |
+| `/c-sharp-devops-engineer` | Set up/maintain the .NET 11 + Unity-adapter build and CI/CD pipeline (Buildkite + GitHub Actions mirror, dotnet/MSBuild, Unity batchmode/license-gated CI, local CI parity) with a blocking test gate |
+| `/c-sharp-reviewer` | Read-only C# review — correctness, determinism, GC/allocations, async/disposal, nullable, lifecycle, SOLID, contract adherence; APPROVED / CHANGES REQUIRED verdict |
 
 ## Reviews & Analysis
 

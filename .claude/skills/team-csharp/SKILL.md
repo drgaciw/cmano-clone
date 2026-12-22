@@ -1,6 +1,12 @@
 ---
 name: team-csharp
-description: "Orchestrate the C# / .NET engineering team: architecture, implementation, tests, review, determinism, Unity adapter work, and build/CI coordination for Project Aegis C# code."
+description: >-
+  Orchestrate the C# / .NET engineering team for Project Aegis: architecture,
+  implementation, tests, review, determinism, Unity adapter work, and build/CI
+  coordination. Routes work through lead-programmer and the c-sharp-* specialist
+  agents. Use when the user asks to coordinate C# / .NET work across
+  architecture, implementation, testing, review, or CI, runs /team-csharp, or
+  needs the right C# specialist selected for a story or task.
 argument-hint: "[architecture|implementation|test|review|devops|determinism|full-story] [scope] [--review full|lean|solo]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash, Task, AskUserQuestion
@@ -20,7 +26,7 @@ Modes:
 
 - `architecture` — design assemblies, namespaces, APIs, interfaces, and dependency seams.
 - `implementation` — implement approved C# contracts and story logic.
-- `test` — author or review EditMode, PlayMode, or plain .NET tests.
+- `test` — author or review xUnit tests (co-located `src/ProjectAegis.*.Tests/`) or Unity adapter suites.
 - `review` — run language- and Unity-specific C# review.
 - `devops` — update build, test, CI, project, solution, or assembly configuration.
 - `determinism` — inspect seeded RNG, ordering, wall-clock, replay, and hash behavior.
@@ -36,8 +42,8 @@ Review mode:
 
 - **lead-programmer** — orchestration, API fit, routing, code-level decisions.
 - **c-sharp-architect** — assembly boundaries, namespaces, contracts, dependency direction.
-- **c-sharp-engineer** — approved C# implementation in plain .NET and Unity C#.
-- **c-sharp-test-engineer** — NUnit, Unity Test Framework, fixtures, test seams.
+- **c-sharp-engineer** — approved .NET 11 C# implementation in the plain core and the Unity adapter edge.
+- **c-sharp-test-engineer** — xUnit tests on net11.0 co-located under `src/ProjectAegis.*.Tests/`; Unity adapter / PlayModeSmoke / ReplayGolden suites; fixtures, test seams.
 - **c-sharp-reviewer** — read-only C# review for correctness, GC, async, lifecycle, SOLID.
 - **c-sharp-devops-engineer** — dotnet/MSBuild, Unity batchmode, CI, package/assembly config.
 - **unity-specialist** and Unity sub-specialists — Unity adapter and engine API authority.
@@ -76,10 +82,10 @@ Report the likely owning agent, affected source areas, and validation needed.
 
 ### Test Pipeline
 
-1. Route test design to `c-sharp-test-engineer`.
-2. Prefer isolated plain .NET or Unity EditMode tests; use PlayMode only when required.
+1. Route test design to `c-sharp-test-engineer` (xUnit on net11.0, co-located under `src/ProjectAegis.*.Tests/`).
+2. Prefer isolated xUnit tests in the owning test project; use the Unity adapter / `PlayModeSmokeHarnessTests` / `ReplayGoldenSuiteTests` filters for adapter or replay-sensitive changes, and reserve Unity Editor suites for pure Unity packages under `unity/ProjectAegis/Assets/`.
 3. Coordinate with `c-sharp-engineer` if seams are missing.
-4. Run the smallest relevant test scope and report results.
+4. Run the smallest relevant test scope (`dotnet test src/ProjectAegis.<Area>.Tests -v minimal --filter <TestName>`) and report results; full-suite floor is ≥4361 passed / 0 failed (`AGENTS.md`), with ReplayGolden 6/6 and PlayModeSmoke ≥20/20.
 
 ### Review Pipeline
 
@@ -92,7 +98,7 @@ Report the likely owning agent, affected source areas, and validation needed.
 
 1. Route build, solution, project, asmdef, package, and CI changes to `c-sharp-devops-engineer`.
 2. Require explicit approval before dependency or workflow changes.
-3. Validate with `dotnet build`, `dotnet test`, or Unity test runner where available.
+3. Validate with `dotnet build ProjectAegis.sln`, `dotnet test ProjectAegis.sln -v minimal`, the ReplayGolden/PlayModeSmoke filters, or the Unity test runner where available.
 
 ### Determinism Pipeline
 

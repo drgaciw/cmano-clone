@@ -1,10 +1,12 @@
 ---
 name: c-sharp-test-engineer
 description: >-
-  Author automated tests for Project Aegis (.NET 8 / xUnit co-located under
-  src/ProjectAegis.*.Tests) and Unity adapter suites. Prefer TDD: failing test
-  first, then hand off to c-sharp-engineer. Use when writing RED tests for
-  sim-code defects, gauntlet Phase D remediation, or story QA cases.
+  Author automated tests for Project Aegis (.NET 11 / xUnit, co-located under
+  src/ProjectAegis.*.Tests) and the Unity adapter suites. Prefer TDD: produce a
+  failing RED test first, then hand off to c-sharp-engineer. Use when the user
+  asks to add or fix xUnit tests, reproduce a bug with a failing test, write RED
+  tests for sim-code defects, map acceptance criteria to test cases, run
+  ReplayGolden or PlayModeSmokeHarness, or execute gauntlet Phase D remediation.
 argument-hint: "[path-to-code-under-test or defect-id]"
 user-invocable: true
 allowed-tools: Read, Glob, Grep, Bash, Edit, Write, AskUserQuestion
@@ -18,9 +20,9 @@ agent: c-sharp-test-engineer
 
 | Surface | Framework | Location | Run |
 |---------|-----------|----------|-----|
-| **Core sim / data / CLI / delegation** | **xUnit** on **net8.0** | `src/ProjectAegis.<Area>.Tests/` co-located with `src/ProjectAegis.<Area>/` | `dotnet test src/ProjectAegis.<Area>.Tests` or full `dotnet test ProjectAegis.sln` |
-| **Unity adapter / Baltic harness / PlayModeSmoke / ReplayGolden** | xUnit hosting adapter | `src/ProjectAegis.Delegation.UnityAdapter.Tests/` | `dotnet test … --filter ReplayGolden` or `PlayModeSmokeHarnessTests` |
-| Unity EditMode/PlayMode (legacy UTF) | only if touching pure Unity packages under `Assets/` | match existing asmdef | Unity Test Runner / game-ci |
+| **Core sim / data / CLI / delegation / AI host** | **xUnit** on **net11.0** | `src/ProjectAegis.<Area>.Tests/` co-located with `src/ProjectAegis.<Area>/` | `dotnet test src/ProjectAegis.<Area>.Tests` or full `dotnet test ProjectAegis.sln` |
+| **Unity adapter / Baltic harness / PlayModeSmoke / ReplayGolden** | xUnit hosting adapter | `src/ProjectAegis.Delegation.UnityAdapter.Tests/` | `dotnet test … --filter PlayModeSmokeHarnessTests` or `--filter FullyQualifiedName~ReplayGoldenSuiteTests` |
+| Unity Editor suites (legacy UTF, NUnit) | only if touching pure Unity packages under `unity/ProjectAegis/Assets/` | match existing asmdef | Unity Test Runner / manual `Unity CI (manual)` workflow |
 
 **Do not** invent a top-level `tests/` tree for Project Aegis core work. Mirror the
 owning assembly:
@@ -29,21 +31,29 @@ owning assembly:
 |-----------------|--------------|
 | `ProjectAegis.Sim` | `src/ProjectAegis.Sim.Tests/` |
 | `ProjectAegis.Data` | `src/ProjectAegis.Data.Tests/` |
+| `ProjectAegis.Data.Excel` | `src/ProjectAegis.Data.Excel.Tests/` |
 | `ProjectAegis.MissionEditor.Cli` | `src/ProjectAegis.MissionEditor.Cli.Tests/` |
 | `ProjectAegis.Delegation` | `src/ProjectAegis.Delegation.Tests/` |
+| `ProjectAegis.Delegation.Demo` | `src/ProjectAegis.Delegation.Demo.Tests/` |
 | Baltic / UA bridge | `src/ProjectAegis.Delegation.UnityAdapter.Tests/` |
+| `ProjectAegis.Ai.Host` | `src/ProjectAegis.Ai.Host.Tests/` |
+
+`AGENTS.md` is authoritative for the test floor and verification block; this
+skill adds test workflow only.
 
 ## Phase 1: Load Context
 
 1. Code under test + acceptance criteria / gauntlet defect report.
-2. `AGENTS.md` verification gates and `.claude/docs/coding-standards.md` Testing Standards.
+2. `AGENTS.md` verification gates, hard invariants, and `.claude/docs/coding-standards.md` Testing Standards.
 3. **Nearest existing tests** in the same project (copy fixture style, naming, usings).
 4. For gauntlet Phase D: fixed seed, deterministic reproduction, link to scenario id.
 
 ## Phase 2: Plan (TDD Red)
 
 - Prefer pure unit tests over full batch runs.
-- Name: `Method_Scenario_Expected` or `Feature_Condition_Outcome` (match neighbors).
+- Name: `[SystemUnderTest]Tests.cs` for files; `[Scenario]_[Expected]` snake_case inside `[Fact]` (match neighbors).
+- `using Xunit;` — `[Fact]` / `[Theory]` + `[InlineData]`; Arrange-Act-Assert.
+- Deterministic: inject clock/RNG, fixed seeds; no `DateTime.UtcNow`, no `Random.Shared`, no wall-clock assertions, no shared mutable statics.
 - Map each case to an acceptance criterion or defect id.
 - Flag untestable seams; request injection from `/c-sharp-engineer` before brittle tests.
 
@@ -59,11 +69,10 @@ orchestrator prompt says "autonomy override — write without per-file approval"
 
 ## Phase 4: Write tests
 
-- `using Xunit;` — `[Fact]` / `[Theory]` + `[InlineData]`.
-- Arrange-Act-Assert; **deterministic** (inject clock/RNG; fixed seeds).
-- No shared mutable statics; no wall-clock assertions.
-- Prefer fakes over real catalog DB unless the defect is catalog-bound (then use
+- Prefer fakes over a real catalog DB unless the defect is catalog-bound (then use
   shipped `assets/data/catalog/baltic_patrol.db` via existing test helpers).
+- Do not skip or disable existing tests; do not weaken assertions to get green.
+- Do not edit locked-eval surfaces or the Baltic v2 ReplayGolden fixtures / hash `17144800277401907079` to make a test pass.
 
 ## Phase 5: Run & prove RED
 
@@ -71,8 +80,9 @@ orchestrator prompt says "autonomy override — write without per-file approval"
 dotnet test src/ProjectAegis.<Area>.Tests -v minimal --filter <YourTestName>
 ```
 
-Report failure verbatim. Do **not** skip/disable tests. Hand off to
-`/c-sharp-engineer` with the failing test path and defect report.
+Report failure verbatim. Verdict: **RED CONFIRMED** (expected failure) or **FAIL — test passed** (does not reproduce the defect; rewrite it). Hand off to `/c-sharp-engineer` with the failing test path and defect report.
+
+After the fix, re-run your filter plus the full suite (`dotnet test ProjectAegis.sln -v minimal`, floor ≥4361 passed / 0 failed), and ReplayGolden 6/6 + PlayModeSmokeHarnessTests ≥20/20 when sim/adapter behavior changed.
 
 ## Gauntlet Phase D contract
 
