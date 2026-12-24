@@ -25,6 +25,11 @@ jobs:
     name: Build and test
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Relocate the global packages folder so restore and the cached path share
+      # one directory. tools/buildkite/dotnet-ci.sh inherits NUGET_PACKAGES from
+      # the job environment; restore/build/test/ReplayGolden/ADR-037 stay unchanged.
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -42,6 +47,14 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props', '**/Directory.Build.props', 'global.json', '**/packages.lock.json') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
 
       # Same script Buildkite runs: Release restore/build/test + ReplayGolden + PlayModeSmoke
       # gates. Verified locally 2026-07-26 on feat/s107-epic-a-panel-runtime-depth:
