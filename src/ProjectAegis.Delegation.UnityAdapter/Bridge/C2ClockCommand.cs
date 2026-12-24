@@ -12,6 +12,7 @@ public static class C2ClockCommand
 
     public const string ReasonNoSession = "NO_SESSION";
     public const string ReasonResumeBlocked = "RESUME_BLOCKED";
+    public const string ReasonReplayReadOnly = "REPLAY_VIEWER_READ_ONLY";
 
     /// <summary>Presentation label bound by the top bar — never a second clock authority.</summary>
     public static string FormatCompressionLabel(bool isPaused, int factor)
@@ -60,6 +61,12 @@ public static class C2ClockCommand
             return false;
         }
 
+        if (session.AttachReplayViewer)
+        {
+            reason = ReasonReplayReadOnly;
+            return false;
+        }
+
         session.SetTimeAccelerationFactor(factor);
         reason = null;
         return true;
@@ -70,6 +77,12 @@ public static class C2ClockCommand
         if (session is null)
         {
             reason = ReasonNoSession;
+            return false;
+        }
+
+        if (session.AttachReplayViewer)
+        {
+            reason = ReasonReplayReadOnly;
             return false;
         }
 
@@ -84,6 +97,12 @@ public static class C2ClockCommand
         if (session is null)
         {
             reason = ReasonNoSession;
+            return false;
+        }
+
+        if (session.AttachReplayViewer)
+        {
+            reason = ReasonReplayReadOnly;
             return false;
         }
 
