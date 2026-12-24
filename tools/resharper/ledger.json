@@ -67564,22 +67564,37 @@
       "frameworkTags": [
         ".NET 11.0"
       ],
-      "identity": "[\"ConditionalAccessQualifierIsNonNullableAccordingToAPIContract\",\"src/ProjectAegis.MissionEditor.Cli/Program.cs\",{\"contextRegionHash/v1\":\"AE4E1755BEBF51B44C7D2567C2EFA576B5DB4FE2B8EFF348816B106FD96B6894\"}]",
+      "identity": "[\"ConditionalAccessQualifierIsNonNullableAccordingToAPIContract\",\"src/ProjectAegis.MissionEditor.Cli/ScenarioExportCliCommand.cs\",{\"contextRegionHash/v1\":\"5F43426282A3856127D8ED50C3C3E816A1BDD6F17F6E96EF0BF6A2C1125B05FB\"}]",
+      "identityHistory": [
+        {
+          "identity": "[\"ConditionalAccessQualifierIsNonNullableAccordingToAPIContract\",\"src/ProjectAegis.MissionEditor.Cli/Program.cs\",{\"contextRegionHash/v1\":\"AE4E1755BEBF51B44C7D2567C2EFA576B5DB4FE2B8EFF348816B106FD96B6894\"}]",
+          "location": {
+            "endColumn": 55,
+            "endLine": 238,
+            "startColumn": 54,
+            "startLine": 238
+          },
+          "partialFingerprints": {
+            "contextRegionHash/v1": "AE4E1755BEBF51B44C7D2567C2EFA576B5DB4FE2B8EFF348816B106FD96B6894"
+          },
+          "reason": "ADR-035 Stage 2 moved the Program.cs handler into a per-command module; finding identity follows the new file path."
+        }
+      ],
       "level": "warning",
       "location": {
-        "endColumn": 55,
-        "endLine": 238,
-        "startColumn": 54,
-        "startLine": 238
+        "endColumn": 59,
+        "endLine": 76,
+        "startColumn": 58,
+        "startLine": 76
       },
       "message": "Conditional access qualifier expression is never null according to nullable reference types' annotations",
       "occurrence": 1,
       "originalFingerprint": "568942856EBD2BFE9DA3C4B522F52ADE62A0C823C28E993CBDC43E1D8E8CB03D",
       "owner": "net11-tfm-shift",
       "partialFingerprints": {
-        "contextRegionHash/v1": "AE4E1755BEBF51B44C7D2567C2EFA576B5DB4FE2B8EFF348816B106FD96B6894"
+        "contextRegionHash/v1": "5F43426282A3856127D8ED50C3C3E816A1BDD6F17F6E96EF0BF6A2C1125B05FB"
       },
-      "path": "src/ProjectAegis.MissionEditor.Cli/Program.cs",
+      "path": "src/ProjectAegis.MissionEditor.Cli/ScenarioExportCliCommand.cs",
       "rationale": "Framework/TFM shift: finding appeared as NEW after net11.0 retarget (frameworkTags include .NET 11.0). Classified tool/framework change for DRG-738; not treated as new product defect. Open until CLI 2026.3.0 re-inspect confirms or remediates.",
       "resolutionRevision": "",
       "reviewCondition": "After ReSharper CLI 2026.3.0 pin: re-run inspect -Check; mark fixed if gone, or promote to accepted-exception with contract-specific rationale if it remains and is intentional.",
@@ -85511,22 +85526,37 @@
       "frameworkTags": [
         ".NET 11.0"
       ],
-      "identity": "[\"RedundantArgumentDefaultValue\",\"src/ProjectAegis.MissionEditor.Cli/Program.cs\",{\"contextRegionHash/v1\":\"000F69FF9BA2530DCC3446737CAD67BA33FDAE5635D905CA6BB3BC6F8B7A893F\"}]",
+      "identity": "[\"RedundantArgumentDefaultValue\",\"src/ProjectAegis.MissionEditor.Cli/ScenarioUmpireSnapshotCliCommand.cs\",{\"contextRegionHash/v1\":\"F0CA709760C91CE86C7F17893DF5BC176DA1C9DFA5367C547B85B50C8024314C\"}]",
+      "identityHistory": [
+        {
+          "identity": "[\"RedundantArgumentDefaultValue\",\"src/ProjectAegis.MissionEditor.Cli/Program.cs\",{\"contextRegionHash/v1\":\"000F69FF9BA2530DCC3446737CAD67BA33FDAE5635D905CA6BB3BC6F8B7A893F\"}]",
+          "location": {
+            "endColumn": 56,
+            "endLine": 1303,
+            "startColumn": 48,
+            "startLine": 1303
+          },
+          "partialFingerprints": {
+            "contextRegionHash/v1": "000F69FF9BA2530DCC3446737CAD67BA33FDAE5635D905CA6BB3BC6F8B7A893F"
+          },
+          "reason": "ADR-035 Stage 2 moved the Program.cs handler into a per-command module; finding identity follows the new file path."
+        }
+      ],
       "level": "warning",
       "location": {
-        "endColumn": 56,
-        "endLine": 1303,
-        "startColumn": 48,
-        "startLine": 1303
+        "endColumn": 60,
+        "endLine": 39,
+        "startColumn": 52,
+        "startLine": 39
       },
       "message": "The parameter 'role' has the same default value",
       "occurrence": 1,
       "originalFingerprint": "0963407402B9F1D81CC5C494C96F2FEF1C029AEF089B6482F2C05F8B70CE9378",
       "owner": "net11-tfm-shift",
       "partialFingerprints": {
-        "contextRegionHash/v1": "000F69FF9BA2530DCC3446737CAD67BA33FDAE5635D905CA6BB3BC6F8B7A893F"
+        "contextRegionHash/v1": "F0CA709760C91CE86C7F17893DF5BC176DA1C9DFA5367C547B85B50C8024314C"
       },
-      "path": "src/ProjectAegis.MissionEditor.Cli/Program.cs",
+      "path": "src/ProjectAegis.MissionEditor.Cli/ScenarioUmpireSnapshotCliCommand.cs",
       "rationale": "Framework/TFM shift: finding appeared as NEW after net11.0 retarget (frameworkTags include .NET 11.0). Classified tool/framework change for DRG-738; not treated as new product defect. Open until CLI 2026.3.0 re-inspect confirms or remediates.",
       "resolutionRevision": "",
       "reviewCondition": "After ReSharper CLI 2026.3.0 pin: re-run inspect -Check; mark fixed if gone, or promote to accepted-exception with contract-specific rationale if it remains and is intentional.",

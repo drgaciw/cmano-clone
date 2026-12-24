@@ -1,69 +1,12 @@
-using System.Text.Json;
-using NUnit.Framework;
-
 namespace ProjectAegis.MissionEditor.Cli.Tests;
+
+using System.Text.Json;
+using Cli;
+using NUnit.Framework;
 
 [TestFixture]
 public sealed class McpToolsManifestTests
 {
-    private static readonly string[] RequiredCliVerbs =
-    [
-        "scenario_create",
-        "mission_add_patrol",
-        "mission_add_strike",
-        "mission_update_patrol",
-        "mission_update_strike",
-        "mission_add_ferry",
-        "mission_add_support",
-        "mission_update_ferry",
-        "mission_update_support",
-        "orbat_upsert_unit",
-        "orbat_move_unit",
-        "orbat_clone_unit",
-        "reference_point_upsert",
-        "scenario_export",
-        "scenario_migrate_preview",
-        "scenario_umpire_snapshot",
-        "scenario_undo",
-        "mission_delete",
-        "event_add",
-        "event_update",
-        "event_delete",
-        "event_validate",
-        "scenario_load",
-        "scenario_save",
-        "side_list",
-        "side_upsert",
-        "side_delete",
-        "timeline_list",
-        "timeline_upsert",
-        "timeline_delete",
-        "mission_list",
-        "mission_clone",
-        "mission_add_from_template",
-        "mission_plan_suggest",
-        "scenario_comms_status",
-        "scenario_cyber_status",
-        "scenario_near_future_spawn",
-        "scenario_validate",
-        "scenario_diff_summary",
-        "scenario_export_brief",
-        "scenario_simulate_sample",
-        "scenario_event_trace",  // S86-01: added for Program.cs parity (active headless verb via ScenarioDocumentEditor.ExplainEventTrace)
-        "scenario_publish",
-        "scenario_ai_scaffold",
-        "aar_explain",
-        "osint_search",
-        "osint_digest",
-        "osint_list_staging_proposals",
-        "osint_get_proposal_detail",
-        "osint_submit_review_decision",
-        "platform_export_xlsx",
-        "platform_import_xlsx",
-        "platform_diff_xlsx",
-        "platform_design_propose",
-    ];
-
     [Test]
     public void mcp_tools_json_lists_all_headless_verbs()
     {
@@ -80,16 +23,25 @@ public sealed class McpToolsManifestTests
             .Where(n => n != null)
             .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var verb in RequiredCliVerbs)
+        var registry = CliCommandRegistry.Discover();
+        var requiredCliVerbs = registry.McpToolNames;
+        Assert.That(requiredCliVerbs, Is.Not.Empty);
+
+        foreach (var verb in requiredCliVerbs)
         {
             Assert.That(names, Does.Contain(verb));
+        }
+
+        foreach (var name in names)
+        {
+            Assert.That(requiredCliVerbs, Does.Contain(name), $"mcp-tools.json tool '{name}' is missing from the CLI command registry.");
         }
 
         // Every listed tool must have inputSchema (verb polish hygiene)
         foreach (var tool in tools)
         {
             var name = tool.GetProperty("name").GetString();
-            if (RequiredCliVerbs.Contains(name))
+            if (requiredCliVerbs.Contains(name))
             {
                 Assert.That(tool.TryGetProperty("inputSchema", out _), Is.True, $"MCP tool '{name}' missing inputSchema in manifest.");
             }
