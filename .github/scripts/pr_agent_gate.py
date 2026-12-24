@@ -309,12 +309,16 @@ class GitHubApi:
                 continue
             title = row.get("title")
             body = row.get("body")
+            head = row.get("head") if isinstance(row.get("head"), dict) else {}
+            base = row.get("base") if isinstance(row.get("base"), dict) else {}
             pulls.append(
                 {
                     "number": number,
                     "title": title if isinstance(title, str) else "",
                     "body": body if isinstance(body, str) else "",
                     "draft": bool(row.get("draft")),
+                    "head_ref": head.get("ref") if isinstance(head.get("ref"), str) else "",
+                    "base_ref": base.get("ref") if isinstance(base.get("ref"), str) else "",
                 }
             )
         return pulls
@@ -378,10 +382,13 @@ def evaluate_surface(
     list_open_pulls: PullList,
     list_files: FileList,
     owner_signoff: Callable[[], bool] | None = None,
+    base_ref: str | None = None,
+    head_ref: str | None = None,
 ) -> CheckResult:
     """Check (b): Surface overlap, changed-file overlap, and hard-no paths.
 
     ``owner_signoff`` waives hard-no hits only; overlaps with other pull requests still fail.
+    Parent and child pull requests in the same stack are not treated as foreign collisions.
     """
     if is_skipped_author(author):
         return CheckResult(
@@ -410,12 +417,15 @@ def evaluate_surface(
         return _api_error_result(exc)
 
     overlaps: list[str] = []
+    related = stack_related_numbers(number, base_ref or "", head_ref or "", others)
     # Surface lines are already in the open-PR list. Compare those before any
     # per-PR file fetch so a rate limit cannot hide a collision we already have.
     comparable: list[tuple[int, str]] = []
     for other in others:
         other_number = other.get("number")
         if not isinstance(other_number, int) or other_number == number:
+            continue
+        if other_number in related:
             continue
         their_body = other.get("body")
         their_surface = parse_surface(their_body if isinstance(their_body, str) else None) or []
@@ -472,6 +482,7 @@ def load_pull_request(env: Mapping[str, str]) -> dict[str, object]:
         pull = event.get("pull_request") if isinstance(event, dict) else None
         if isinstance(pull, dict):
             head = pull.get("head") if isinstance(pull.get("head"), dict) else {}
+            base = pull.get("base") if isinstance(pull.get("base"), dict) else {}
             user = pull.get("user") if isinstance(pull.get("user"), dict) else {}
             return {
                 "title": pull.get("title") if isinstance(pull.get("title"), str) else "",
@@ -479,6 +490,8 @@ def load_pull_request(env: Mapping[str, str]) -> dict[str, object]:
                 "branch": head.get("ref") if isinstance(head.get("ref"), str) else "",
                 "author": user.get("login") if isinstance(user.get("login"), str) else "",
                 "number": pull.get("number") if isinstance(pull.get("number"), int) else None,
+                "base_ref": base.get("ref") if isinstance(base.get("ref"), str) else "",
+                "head_ref": head.get("ref") if isinstance(head.get("ref"), str) else "",
             }
     number_text = env.get("PR_NUMBER", "")
     number = int(number_text) if number_text.isdigit() else None
@@ -488,6 +501,8 @@ def load_pull_request(env: Mapping[str, str]) -> dict[str, object]:
         "branch": env.get("PR_HEAD", ""),
         "author": env.get("PR_AUTHOR", ""),
         "number": number,
+        "base_ref": env.get("PR_BASE", ""),
+        "head_ref": env.get("PR_HEAD", ""),
     }
 
 
@@ -540,12 +555,59 @@ def main(argv: Sequence[str] | None = None) -> int:
             list_open_pulls=api.list_open_pulls,
             list_files=api.list_files,
             owner_signoff=lambda: api.owner_signoff(number),
+            base_ref=str(pull.get("base_ref") or ""),
+            head_ref=str(pull.get("head_ref") or pull.get("branch") or ""),
         )
     except RateLimited as exc:
         result = _rate_limit_result(exc)
     except ApiError as exc:
         result = _api_error_result(exc)
     return emit(result, "Duplicate Surface")
+
+
+def stack_related_numbers(
+    number: int,
+    base_ref: str,
+    head_ref: str,
+    pulls: Sequence[Mapping[str, object]],
+) -> set[int]:
+    """Return open PR numbers that are ancestors or descendants of this stack."""
+    related: set[int] = set()
+    by_head: dict[str, Mapping[str, object]] = {}
+    for pull in pulls:
+        head = pull.get("head_ref")
+        if isinstance(head, str) and head:
+            by_head[head] = pull
+
+    cursor = base_ref
+    seen_refs: set[str] = set()
+    while cursor and cursor not in seen_refs and cursor != "main":
+        seen_refs.add(cursor)
+        parent = by_head.get(cursor)
+        if parent is None:
+            break
+        parent_number = parent.get("number")
+        if isinstance(parent_number, int) and parent_number != number:
+            related.add(parent_number)
+        next_base = parent.get("base_ref")
+        cursor = next_base if isinstance(next_base, str) else ""
+
+    heads = {head_ref} if head_ref else set()
+    grew = True
+    while grew:
+        grew = False
+        for pull in pulls:
+            other_number = pull.get("number")
+            if not isinstance(other_number, int) or other_number == number or other_number in related:
+                continue
+            other_base = pull.get("base_ref")
+            other_head = pull.get("head_ref")
+            if isinstance(other_base, str) and other_base in heads:
+                related.add(other_number)
+                if isinstance(other_head, str) and other_head:
+                    heads.add(other_head)
+                grew = True
+    return related
 
 
 def _split_surface(value: str) -> list[str]:

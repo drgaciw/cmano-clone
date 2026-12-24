@@ -343,6 +343,88 @@ class DuplicateSurfaceTests(unittest.TestCase):
         )
         self.assertTrue(result.ok, result.message)
 
+    def test_stacked_child_does_not_collide_with_parent_surface_or_files(self) -> None:
+        result = gate.evaluate_surface(
+            number=941,
+            body="Closes DRG-202\nSurface: src/ProjectAegis.Data/Evidence/EvidenceLedger.cs\n",
+            author="someone",
+            files=["src/ProjectAegis.Data/Evidence/EvidenceLedger.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 940,
+                    "title": "parent",
+                    "body": "Closes DRG-201\nSurface: src/ProjectAegis.Data/Evidence/EvidenceLedger.cs\n",
+                    "head_ref": "drgamtd/drg-201-introduce-typed-mission-thread-evidence-and",
+                    "base_ref": "main",
+                }
+            ],
+            list_files=lambda _number: ["src/ProjectAegis.Data/Evidence/EvidenceLedger.cs"],
+            base_ref="drgamtd/drg-201-introduce-typed-mission-thread-evidence-and",
+            head_ref="drgamtd/drg-202-implement-three-layer-combat-oracle",
+        )
+        self.assertTrue(result.ok, result.message)
+
+    def test_stacked_parent_does_not_collide_with_child(self) -> None:
+        result = gate.evaluate_surface(
+            number=940,
+            body="Closes DRG-201\nSurface: src/Shared.cs\n",
+            author="someone",
+            files=["src/Shared.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 941,
+                    "title": "child",
+                    "body": "Closes DRG-202\nSurface: src/Shared.cs\n",
+                    "head_ref": "stack-child",
+                    "base_ref": "stack-parent",
+                }
+            ],
+            list_files=lambda _number: ["src/Shared.cs"],
+            base_ref="main",
+            head_ref="stack-parent",
+        )
+        self.assertTrue(result.ok, result.message)
+
+    def test_unrelated_pr_still_collides_when_stack_refs_are_present(self) -> None:
+        result = gate.evaluate_surface(
+            number=941,
+            body="Closes DRG-202\nSurface: src/Shared.cs\n",
+            author="someone",
+            files=["src/Shared.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 940,
+                    "title": "parent",
+                    "body": "Surface: src/ParentOnly.cs\n",
+                    "head_ref": "stack-parent",
+                    "base_ref": "main",
+                },
+                {
+                    "number": 950,
+                    "title": "foreign",
+                    "body": "Surface: src/Shared.cs\n",
+                    "head_ref": "other-feature",
+                    "base_ref": "main",
+                },
+            ],
+            list_files=lambda number: ["src/Shared.cs"] if number == 950 else ["src/ParentOnly.cs"],
+            base_ref="stack-parent",
+            head_ref="stack-child",
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("#950", result.message)
+        self.assertNotIn("#940", result.message)
+
+    def test_stack_related_walks_ancestors_and_descendants(self) -> None:
+        pulls = [
+            {"number": 1, "head_ref": "a", "base_ref": "main"},
+            {"number": 2, "head_ref": "b", "base_ref": "a"},
+            {"number": 3, "head_ref": "c", "base_ref": "b"},
+            {"number": 9, "head_ref": "other", "base_ref": "main"},
+        ]
+        related = gate.stack_related_numbers(2, "a", "b", pulls)
+        self.assertEqual(related, {1, 3})
+
 
 class GitHubApiTests(unittest.TestCase):
     def test_next_link_and_pagination(self) -> None:

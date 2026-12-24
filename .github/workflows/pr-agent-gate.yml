@@ -3,6 +3,7 @@ name: PR agent gate
 # Non-required pull_request check: DRG id, then duplicate Surface / hard-no paths.
 # Does not checkout the pull request tree. Downloads only .github/scripts/pr_agent_gate.py
 # from the workflow SHA. Uses the built-in read token on ubuntu-latest.
+# Stacked PRs skip ancestor/descendant Surface collisions and use each PR's own base.
 # Adding this check to required status checks is a later owner step.
 
 on:
