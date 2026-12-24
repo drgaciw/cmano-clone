@@ -42,7 +42,9 @@ The complete editable schema (platform core, mobility, signatures, sensor suite,
 
 ### 4. Governance — write gate for all edits, with a bulk-author batch path
 
-Every Excel-originated change is staged via `IWriteGate.Propose*Batch` and committed only through `ApproveBatch`. A **bulk-author** mode validates a large import as a single batch (not row-by-row), but commits affecting **> N records** (default 10, `CatalogValidationDefaults`) or any `balanceCritical` field still require explicit human `ApproveBatch` — consistent with **DBI-2.4**. No direct-SQL/auto-commit path exists for the importer.
+Every Excel-originated change is staged via `IWriteGate.Propose*Batch` and committed only through `ApproveBatch`. A **bulk-author** mode validates a large import as a single batch (not row-by-row). Commits affecting **> N records** (default 10, `CatalogValidationDefaults`) still require explicit human `ApproveBatch`. There is no `balanceCritical` field or gate in code (ADR-024, Deferred). **Production catalog** promotion stays human `ApproveBatch`. **Scratch or fixture databases** may use a recorded policy approval so agents can test catalog changes unattended; that path must not write a production DB. No direct-SQL/auto-commit path exists for the importer.
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Removed the unimplemented `balanceCritical` clause. Status stays **Accepted**.
 
 *Rejected:* strict per-batch-review-always (no fast bulk path); trusted direct-write for designers (breaks uniform audit and provenance).
 

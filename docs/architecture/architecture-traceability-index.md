@@ -1,7 +1,7 @@
 # Architecture Traceability Index
 
-**Last Updated:** 2026-11-16 (DRG-771 Lane A: ADR inventory + rows for ADR-014–017 / ADR-023–029; prior same-day note: DRG-749 AiContractSchema v2 additive bump — requirement rows unchanged — see note)
-**Engine:** Unity 6.3 LTS (6000.3.14f1) + .NET 11 headless (multi-TFM; see ADR-006 amendment) / .NET 11 (AI host)  
+**Last Updated:** 2026-12-24 (Stage 1B: ADR-034…040 Proposed; ADR-012 relocated; S41-03 relabeled debt note)
+**Engine:** Unity 6.3 LTS (6000.3.27f2) + .NET 11 headless (SDK 11.0.100; multi-TFM; see ADR-006 amendment) / .NET 11 (AI host)  
 **Authority:** [architecture-re-matrix-post-s93-s96-2026-07-15.md](architecture-re-matrix-post-s93-s96-2026-07-15.md) (layer verdicts) · [architecture-review-2026-06-02.md](architecture-review-2026-06-02.md) (historical)  
 **TR IDs:** [tr-registry.yaml](tr-registry.yaml)
 
@@ -16,7 +16,7 @@
 - **Partial:** 20 (43%) — *as of 2026-07-08, not re-assessed*
 - **Gaps:** 12 (25%) — *as of 2026-07-08, not re-assessed*
 - **Current gates (2026-07-24):** solution tests **≥1638/0f**; ReplayGolden **6/6**; C2 proxy **≥20/20**; PlayModeSmoke 18/18; hash `17144800277401907079` (18 paths) — see [requirements-traceability.md](requirements-traceability.md) header.
-- **ADR inventory (updated 2026-12-07, DRG-775; prior count 2026-11-20):** **33 numbered ADRs present** — ADR-001…ADR-033: ADR-001…011 and ADR-013…033 in `docs/architecture/`, plus ADR-012 in [../adr/adr-0012-defer-toe-orbat-builder-requirement.md](../adr/adr-0012-defer-toe-orbat-builder-requirement.md) (Accepted 2026-06-20). Unnumbered: the frozen-hub addendum and ADR S41-03. **ADR-031** ([adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md)) — one CI system **Proposed** 2026-11-20: GitHub Actions on GitHub-hosted runners; Buildkite retired only after parity. **ADR-032** ([adr-032-headless-nunit-5-unity-bundled-nunit.md](adr-032-headless-nunit-5-unity-bundled-nunit.md)) — headless NUnit 5 **Accepted** 2026-11-20; indexed 2026-12-07, Status line unchanged. **ADR-033** ([adr-033-large-file-split-and-delegation-namespace-cycles.md](adr-033-large-file-split-and-delegation-namespace-cycles.md)) — Large-file split and Delegation namespace cycles **Proposed** 2026-12-07. Plan: [p2-13-large-file-split-and-delegation-namespace-cycles.md](p2-13-large-file-split-and-delegation-namespace-cycles.md). Prior inventory (2026-11-15) omitted ADR-023…029 from the count and lacked dedicated rows for ADR-014…017 / ADR-023…029 (see table below). **ADR-030** ([adr-030-ai-host-boundary.md](adr-030-ai-host-boundary.md)) — AI host boundary **Accepted** 2026-11-15 (owner/TD via PM + Decision): separate `net11.0` host, zero Packages in Contracts, no AI packages/DLLs in Unity-bound `netstandard2.1` / Plugins, Sim/Delegation free of network/LLM on the tick path. ADR-030’s ADR-013 firewall dependency is **provisional** pending owner decision (ADR-013 remains **Proposed**). Historical Sprint 11–15 closeout (2026-06-08) cited `403/403` / PlayMode **7/7** only as program evidence, not live floors.
+- **ADR inventory (updated 2026-12-24, Stage 1B; prior count 2026-12-07):** **40 numbered ADRs present** — ADR-001…ADR-040, all canonical files in `docs/architecture/` (ADR-012 relocated from `docs/adr/adr-0012-…`, which now redirects). Unnumbered: the frozen-hub addendum. S41-03 is a **debt note**, not a numbered ADR ([../adr/s41-structural-debt-decision-telemetry-osint.md](../adr/s41-structural-debt-decision-telemetry-osint.md)). **ADR-031** Proposed. **ADR-032** Accepted. **ADR-033** Proposed (Stage 1B adds Proposed single-batch approval text). **ADR-034…038** and **ADR-040** Proposed 2026-12-24. **ADR-039** **Proposed — NEEDS_OWNER + legal counsel** (placeholder; no legal finding). **ADR-030** Accepted; owner confirmation recorded 2026-12-24. ADR-013 remains **Proposed** and scenario-import only. Historical Sprint 11–15 closeout (2026-06-08) cited `403/403` / PlayMode **7/7** only as program evidence, not live floors.
 - **Wave 0 AI contracts freeze (DRG-735) + Slice 5 bump (DRG-749):** `ProjectAegis.Ai.Contracts` schema is **additive-only**. Wave 0 froze at **`AiContractSchema.Version = 1`**; DRG-749 bumped to **`Version = 2`** / `VersionString = "2"` for additive `AdviceExplanationContent` (EvidenceProjector / JsonlEvidenceEnvelopePublisher / AarAssistantPipeline stamp the current version). Breaking renames remain forbidden while Host/fixtures consumers exist. Solution includes `Ai.Contracts`, `Ai.Host`, `Ai.Host.Tests` (not `Ai.LiveEval`).
 - **Sprint 11–15 program:** **CLOSED** @ 2026-06-08 — requirements maturity (docs 01–12) + Wave 5 on `main`; tracker rows **14/16/19/20** at **Partial+** with automated AC (**historical** `403/403` / **7/7**). See [requirements-traceability.md](requirements-traceability.md) Wave 5 overlap spine.
 - **Platform editor (FR-19 / req 21):** ADR-011 Partial — see [requirements-traceability.md](requirements-traceability.md) § Platform editor.
@@ -144,7 +144,19 @@ Docs-sync only — no Status flips. Requirement matrix above is unchanged; these
 | [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | Test host | **Accepted** | File already on main. This row mirrors it. Status line not edited. |
 | [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file split and Delegation namespace cycles | Delegation structure | **Proposed** | DRG-775 / P2-13. ADR-033 proposes S1–S8. Each is NEEDS_OWNER until drg approves that PR by number. C6 and C7 are NEEDS_OWNER. No source edit in this ADR. |
 
-Master index (ADR-001…033): [architecture.md](architecture.md) § ADR Index. Contributing convention for Status changes: [README.md](README.md).
+## ADR rows added 2026-12-24 (Stage 1B, Proposed)
+
+| ADR | Title | Primary systems / GDD | Status (mirrored) | Notes |
+|-----|-------|------------------------|-------------------|-------|
+| [ADR-034](adr-034-diff-based-risk-tiered-change-authority.md) | Diff-based risk-tiered change authority | Delivery / merge gates | **Proposed** | No relaxation of owner merge or CRITICAL gates until ADR-037 checks are live and required |
+| [ADR-035](adr-035-cli-command-registry-and-shared-file-splits.md) | CLI command registry and shared-file splits | Mission Editor CLI / scenario editor | **Proposed** | ADR-033 "later" files |
+| [ADR-036](adr-036-commit-bound-evidence-and-batched-acceptance.md) | Commit-bound evidence and batched acceptance | QA / Play Mode | **Proposed** | DRG-208 stays owner |
+| [ADR-037](adr-037-architecture-fitness-checks-as-required-ci-gates.md) | Architecture fitness checks as required CI gates | CI | **Proposed** | Docs-only; no workflow edits in this PR |
+| [ADR-038](adr-038-forge-of-record-branch-lifetime-and-stack-rules.md) | Forge of record, branch lifetime, and stack rules | Repo process | **Proposed** | GitHub is forge of record |
+| [ADR-039](adr-039-catalog-source-and-clean-room-policy.md) | Catalog source and clean-room policy | Catalog governance | **Proposed — NEEDS_OWNER + legal counsel** | Placeholder only. No legal finding |
+| [ADR-040](adr-040-decision-conflict-management-and-wave-parallelization.md) | Decision conflict management and wave parallelization | Agent delivery | **Proposed** | Dedicated home; not folded into 034/038 |
+
+Master index (ADR-001…040): [architecture.md](architecture.md) § ADR Index. Contributing convention for Status changes: [README.md](README.md).
 
 ## Superseded Requirements
 

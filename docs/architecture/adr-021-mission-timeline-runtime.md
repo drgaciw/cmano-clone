@@ -62,7 +62,9 @@ GitNexus corroborates: `MissionRuntime`'s only affected process is `RunCore`; `R
 
 **Decision: accept headless/CI scope as current and correct.** The system exists to make scenario timelines deterministically verifiable in the gauntlet and replay-verify paths. Wiring it into interactive play would be new subsystem work at an RC1 launch gate, and nothing in the roadmap asks for it.
 
-**Consequence: `architecture.md`'s pipeline table must be corrected** — it currently misleads a reader into believing mission events fire during play. That correction is tracked as a follow-up rather than bundled here, since `architecture.md` is under its own review cadence.
+**Consequence: `architecture.md`'s pipeline table must be corrected** — it currently misleads a reader into believing mission events fire during play.
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** The tick-pipeline table in `architecture.md` now marks step 2 as **harness only** and records that `SimTickPipeline` has no mission step. That open item is closed. DRG-49 (`sequenceStart` cleanup at `MissionRuntime.cs:25,31`) stays open.
 
 ### 2. The `sequenceId` sentinel convention is recorded as a contract
 
@@ -103,7 +105,7 @@ Both runtimes are one-shot: the timeline uses a monotonic cursor, triggers use a
 
 ### Negative
 
-- `architecture.md` remains inaccurate until separately corrected — a known, tracked inaccuracy rather than a silent one
+- `architecture.md` pipeline table was corrected to harness-scoped mission execution (closed 2026-12-24)
 - Mission behaviour is exercised only by the headless harness, so a regression would be caught by scenario tests rather than by any interactive smoke path
 - Target classification stays fragile to unit renames
 
@@ -115,8 +117,8 @@ Both runtimes are one-shot: the timeline uses a monotonic cursor, triggers use a
 - [x] `ApplyRoeToUnits` iterates ordinally and applies only on change
 - [x] No wall-clock read, no `SeededRng` draw, no unordered iteration for output — both runtimes are pure functions of `(simTick, simTime, transition)`
 - [x] Authored `fire_order` returned verbatim when a timeline exists
-- [ ] **OPEN:** correct the `architecture.md` tick-pipeline table (Decision 1)
-- [ ] **OPEN (DRG-49):** delete the vestigial `sequenceStart`; add a guard test appending 2+ same-tick events through the production factory calls into a real `DecisionLog`
+- [x] **CLOSED 2026-12-24:** `architecture.md` tick-pipeline table marks mission timeline as harness-scoped (Decision 1)
+- [ ] **OPEN (DRG-49):** delete the vestigial `sequenceStart`; add a guard test appending 2+ same-tick events through the production factory calls into a real `DecisionLog`. `MissionRuntime.cs:25,31` still takes `sequenceStart`.
 
 ## Migration Plan
 
