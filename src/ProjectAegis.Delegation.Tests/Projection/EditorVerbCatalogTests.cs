@@ -156,10 +156,17 @@ public sealed class EditorVerbCatalogTests
     [Test]
     public void Cli_verbs_are_shipped_in_the_cli_switch()
     {
-        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "ProjectAegis.MissionEditor.Cli", "Program.cs"));
+        var cliRoot = Path.Combine(RepoRoot(), "src", "ProjectAegis.MissionEditor.Cli");
+        var registrySources = Directory.GetFiles(cliRoot, "*CliCommand.cs")
+            .Select(File.ReadAllText)
+            .ToArray();
         foreach (var entry in Entries.Where(e => e.CliVerb is not null))
         {
-            Assert.That(program, Does.Contain($"case \"{entry.CliVerb}\":"), $"{entry.VerbId}: CLI verb '{entry.CliVerb}' missing");
+            var needle = $"\"{entry.CliVerb}\"";
+            Assert.That(
+                registrySources.Any(source => source.Contains(needle, StringComparison.Ordinal)),
+                Is.True,
+                $"{entry.VerbId}: CLI verb '{entry.CliVerb}' missing from the ADR-035 command registry modules");
         }
     }
 
@@ -197,12 +204,11 @@ public sealed class EditorVerbCatalogTests
         Assert.That(entry.Description, Does.Contain("no artifact").IgnoreCase);
         Assert.That(entry.Description, Does.Not.Contain("ScenarioSaveExportGate"));
 
-        var program = File.ReadAllText(Path.Combine(RepoRoot(), "src", "ProjectAegis.MissionEditor.Cli", "Program.cs"));
-        var start = program.IndexOf("static int RunScenarioExport(", StringComparison.Ordinal);
-        var end = program.IndexOf("static int RunScenarioDiffSummary(", StringComparison.Ordinal);
-        Assert.That(start, Is.GreaterThanOrEqualTo(0));
-        Assert.That(end, Is.GreaterThan(start));
-        var body = program[start..end];
+        var body = File.ReadAllText(Path.Combine(
+            RepoRoot(),
+            "src",
+            "ProjectAegis.MissionEditor.Cli",
+            "ScenarioExportCliCommand.cs"));
         Assert.That(body, Does.Contain("ScenarioExportCommand.Prepare"));
         Assert.That(body, Does.Not.Contain("ScenarioSaveExportGate"));
         Assert.That(body, Does.Not.Contain("WriteToFile"));
