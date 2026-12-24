@@ -157,18 +157,21 @@ public static class EvidenceLedgerBuilder
                     .ToArray(),
             };
 
-        var normalizedOracle = oracleEvaluation is null
-            ? null
-            : oracleEvaluation with
+        OracleRunCorrelation? normalizedOracle = null;
+        if (oracleEvaluation is not null)
+        {
+            if (string.IsNullOrWhiteSpace(oracleEvaluation.Profile))
             {
-                Profile = string.IsNullOrWhiteSpace(oracleEvaluation.Profile)
-                    ? throw new ArgumentException("Oracle evaluation profile is required.", nameof(oracleEvaluation))
-                    : oracleEvaluation.Profile,
-                Passed = oracleEvaluation.Passed,
-                Scenarios = oracleEvaluation.Scenarios.OrderBy(s => s, StringComparer.Ordinal).ToArray(),
-                Failures = oracleEvaluation.Failures.ToArray(),
-                Warnings = oracleEvaluation.Warnings.ToArray(),
-            };
+                throw new ArgumentException("Oracle evaluation profile is required.", nameof(oracleEvaluation));
+            }
+
+            normalizedOracle = new OracleRunCorrelation(
+                Profile: oracleEvaluation.Profile,
+                Passed: oracleEvaluation.Passed,
+                Scenarios: oracleEvaluation.Scenarios.OrderBy(s => s, StringComparer.Ordinal).ToArray(),
+                Failures: oracleEvaluation.Failures.ToArray(),
+                Warnings: oracleEvaluation.Warnings.ToArray());
+        }
 
         var resolvedManifest = string.IsNullOrWhiteSpace(capabilityManifestRef)
             ? MissionThreadEvidenceSchema.CapabilityManifestRef
