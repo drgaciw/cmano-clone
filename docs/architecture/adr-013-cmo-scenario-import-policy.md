@@ -4,6 +4,8 @@
 
 **Proposed**
 
+> **Stage 1B note 2026-12-24 (non-legal).** This ADR stays **Proposed** and stays limited to CMO scenario *import*. Catalog-source / `aegis_public_corpus.db` clean-room policy is **not** decided here. That question is parked on [ADR-039](adr-039-catalog-source-and-clean-room-policy.md) as **Proposed — NEEDS_OWNER + legal counsel**. This note is not a legal finding and does not accept ADR-013.
+
 ## Date
 
 2026-07-01
