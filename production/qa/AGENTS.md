@@ -206,4 +206,4 @@ No Docker compose or long-running servers. The “application” is in-process: 
 - Spirit1 gap-analysis tasks live in `Game-Requirements/reviews/spirit1-vertical-slice-gap-analysis-2026-06-05.md`.
 - Sprint stack worktrees use `.worktrees/` under the parent repo path (`/home/username01/cmano-clone/.worktrees/`).
 - Exclude from commits: `.cursor/hooks/`, `.pi/settings.json`, `.polly/` (local agent/tooling config).
-- `DelegationBridge.cs` remains zero-touch through Release v1.
+- `DelegationBridge.cs` remains zero-touch on the hotpath (stale "through Release v1" end-date retired 2026-12-24).

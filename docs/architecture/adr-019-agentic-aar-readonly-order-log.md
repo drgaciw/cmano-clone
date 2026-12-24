@@ -124,6 +124,6 @@ This ADR governs code paths reachable from AAR tooling and the Hindsight banks. 
 
 1. Introduce `IReadOnlyOrderLog`; make `IOrderLog` extend it — done.
 2. Retype the three AAR-facing signatures — done.
-3. **Rule going forward:** new AAR/export/analysis APIs take `IReadOnlyOrderLog`. Code review enforces this; there is no analyzer.
+3. **Rule going forward:** new AAR/export/analysis APIs take `IReadOnlyOrderLog`. **Amended 2026-12-24 (Stage 1B):** replace the review-only rule with an architecture test (ADR-037, Proposed). This docs PR does not add the test. Until that test is required, code review still applies.
 4. If a genuine separate AAR **C# consumer** ever appears, revisit Option C (assembly boundary) — not before.
 5. Hindsight client interfaces stay retain/reflect-only. Any bidirectional or command-style API requires a new ADR.

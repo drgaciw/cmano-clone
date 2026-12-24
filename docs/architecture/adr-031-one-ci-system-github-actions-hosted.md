@@ -4,6 +4,8 @@
 
 **Proposed** — 2026-11-20. Accepting this ADR is the owner's call (drg amtd). An agent's approval does not count as acceptance.
 
+> **Amended 2026-12-24 (Stage 1B, docs-only).** CI wording consolidated: GitHub Actions on GitHub-hosted runners is the proposed single system; Buildkite stays required until the parity soak and Phase 2. Status stays **Proposed**. This amend does not accept ADR-031 and does not drop Buildkite. ADR-022 Decision 4 now points here for the CI system.
+
 ## Date
 
 2026-11-20
@@ -78,7 +80,7 @@ Every PR and every push to `main` runs the full Release build and test twice: on
 | `gitnexus-security.yml` | PR, dispatch. CodeQL jobs `if: false` since 2026-06-20 (billing) | ubuntu-latest | dependency-review (`continue-on-error`) | no |
 | `graphite-dismiss-stale-approvals.yml` | dispatch only. Disabled 2026-06-20 | ubuntu-latest | Graphite approval dismissal | no |
 
-**Required checks today** (ruleset 17086544 on `main`): `buildkite/cmano-clone`, `Build and test`, `tools/qa-gauntlet pytest`. Strict policy is off, 0 approvals, and non-fast-forward and deletion are blocked.
+**Required checks today** (ruleset 17086544 on `main`): `buildkite/cmano-clone`, `Build and test`, `tools/qa-gauntlet pytest`. Strict policy is off, 0 approvals, and non-fast-forward and deletion are blocked. Inspect and oracle run on Actions and are not required; whether they become required is an ADR-037 owner choice.
 
 **GitNexus reindex has served nobody for weeks.** The Buildkite reindex step exited 75 (soft-failed) on every `main` build checked, from #2837 (2026-11-01) through the #3126 nightly (2026-11-20). The cause is `StorageRequirementError: Storage path is in state "unowned"` in GitNexus 1.6.12, raised by a bare `analyze` on a warm hosted agent. Even when it succeeds, the step builds the index in an ephemeral agent workspace and uploads only `.gitnexus/logs/*`. The index itself is thrown away, and it never had embeddings or the DRG-323 integrity post-check. The index agents actually query is the box-local `cmano-clone` index at `/workspace/gitnexus-index`. Build maintains it locally with `GITNEXUS_SHARED_STORE=off tools/gitnexus-safe-reindex.sh`. Its last index was at `7bf96594` (2026-11-02) with `embeddings: 0`, and Build re-ran the guarded reindex on 2026-11-20 (06:08–06:20 CT): now at `99a4d6e4` with 24,857 embeddings, `vectorSearch: vector-index`.
 
