@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using ProjectAegis.Data.Import;
 using ProjectAegis.Data.Osint;
 using ProjectAegis.Data.Osint.Connectors;
@@ -16,6 +18,10 @@ switch (command)
 {
     case "scenario_validate":
         return RunScenarioValidate(args.Skip(1).ToArray());
+    case "scenario_load":
+        return RunScenarioLoad(args.Skip(1).ToArray());
+    case "scenario_save":
+        return RunScenarioSave(args.Skip(1).ToArray());
     case "scenario_export_brief":
         return RunExportBrief(args.Skip(1).ToArray());
     case "scenario_export":  // S83-01 export command polish (track D); uses ScenarioExportCommand.Prepare; cites roadmap-execute-plan-07042026.md §4, sprint-83, boundary-2026-07-04.md, qa # (via AC-12)
@@ -23,7 +29,9 @@ switch (command)
     case "scenario_simulate_sample":
         return RunSimulateSample(args.Skip(1).ToArray());
     case "scenario_create":
-        return RunScenarioCreate(args.Skip(1).ToArray());
+        return RunAuthoringMutation(
+            () => RunScenarioCreate(args.Skip(1).ToArray()),
+            CliArgParser.GetFlag(args.Skip(1).ToArray(), "--out"));
     case "scenario_migrate_preview": // cli verb for proof
         return RunScenarioMigratePreview(args.Skip(1).ToArray());
     case "scenario_umpire_snapshot":
@@ -35,39 +43,39 @@ switch (command)
     case "scenario_publish":
         return RunScenarioPublish(args.Skip(1).ToArray());
     case "mission_add_patrol":
-        return RunMissionAddPatrol(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionAddPatrol(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_add_strike":
-        return RunMissionAddStrike(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionAddStrike(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_update_patrol":
-        return RunMissionUpdatePatrol(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionUpdatePatrol(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_update_strike":
-        return RunMissionUpdateStrike(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionUpdateStrike(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_add_ferry":
-        return RunMissionAddFerry(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionAddFerry(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_add_support":
-        return RunMissionAddSupport(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionAddSupport(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_update_ferry":
-        return RunMissionUpdateFerry(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionUpdateFerry(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_update_support":
-        return RunMissionUpdateSupport(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionUpdateSupport(args.Skip(1).ToArray()), MutationPath(args));
     case "orbat_upsert_unit":
-        return RunOrbatUpsertUnit(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunOrbatUpsertUnit(args.Skip(1).ToArray()), MutationPath(args));
     case "orbat_move_unit":
-        return RunOrbatMoveUnit(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunOrbatMoveUnit(args.Skip(1).ToArray()), MutationPath(args));
     case "orbat_clone_unit":
-        return RunOrbatCloneUnit(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunOrbatCloneUnit(args.Skip(1).ToArray()), MutationPath(args));
     case "reference_point_upsert":
-        return RunReferencePointUpsert(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunReferencePointUpsert(args.Skip(1).ToArray()), MutationPath(args));
     case "scenario_undo":
-        return RunScenarioUndo(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunScenarioUndo(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_delete":
-        return RunMissionDelete(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionDelete(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_list":
         return RunMissionList(args.Skip(1).ToArray());
     case "mission_clone":
-        return RunMissionClone(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionClone(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_add_from_template":
-        return RunMissionAddFromTemplate(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunMissionAddFromTemplate(args.Skip(1).ToArray()), MutationPath(args));
     case "mission_plan_suggest":
         return RunMissionPlanSuggest(args.Skip(1).ToArray());
     case "scenario_comms_status":
@@ -82,21 +90,23 @@ switch (command)
         return RunScenarioDiffSummary(args.Skip(1).ToArray());
     case "event_add":
     case "event_update": // alias: upsert same as event_add
-        return RunEventAdd(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunEventAdd(args.Skip(1).ToArray()), MutationPath(args));
     case "event_delete":
-        return RunEventDelete(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunEventDelete(args.Skip(1).ToArray()), MutationPath(args));
+    case "event_validate":
+        return RunEventValidate(args.Skip(1).ToArray());
     case "side_list":
         return RunSideList(args.Skip(1).ToArray());
     case "side_upsert":
-        return RunSideUpsert(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunSideUpsert(args.Skip(1).ToArray()), MutationPath(args));
     case "side_delete":
-        return RunSideDelete(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunSideDelete(args.Skip(1).ToArray()), MutationPath(args));
     case "timeline_list":
         return RunTimelineList(args.Skip(1).ToArray());
     case "timeline_upsert":
-        return RunTimelineUpsert(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunTimelineUpsert(args.Skip(1).ToArray()), MutationPath(args));
     case "timeline_delete":
-        return RunTimelineDelete(args.Skip(1).ToArray());
+        return RunAuthoringMutation(() => RunTimelineDelete(args.Skip(1).ToArray()), MutationPath(args));
     case "catalog_intelligence_run":
         return RunCatalogIntelligence(args.Skip(1).ToArray());
     case "catalog_entity_map":
@@ -988,6 +998,9 @@ static void PrintUsage()
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- event_add --path <scenario.json> --edit-version N --id <id> --trigger TYPE [--condition Type[:UnitId[:ZoneId]]]* [--action Type[:UnitId]]*");
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- event_update --path <scenario.json> --edit-version N --id <id> --trigger TYPE [...]  (alias of event_add upsert)");
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- event_delete --path <scenario.json> --edit-version N --id <id>");
+    Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- event_validate --path <scenario.json> --id <id>");
+    Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- scenario_load --path <scenario.json>");
+    Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- scenario_save --path <scenario.json> [--out <copy.json>] [--edit-version N]");
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- side_list --path <scenario.json>");
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- side_upsert --path <scenario.json> --edit-version N --id <id> --name <name> [--roe ROE] [--emcon EMCON] [--posture P]*");
     Console.WriteLine("  dotnet run --project src/ProjectAegis.MissionEditor.Cli -- side_delete --path <scenario.json> --edit-version N --id <id>");
@@ -1415,4 +1428,171 @@ static int RunScenarioEventTrace(string[] args)
     // S84-01: delegate to dedicated ScenarioEventTraceCommand for AC-7 structured unmet_conditions JSON.
     // Cites: sprint-84-event-debugger.md, kickoff, roadmap-execute-plan-07042026.md, qa-plan unit#7.
     return ScenarioEventTraceCommand.Run(args, Console.Out, Console.Error);
+}
+
+static string? MutationPath(string[] argv) =>
+    CliArgParser.GetFlag(argv.Skip(1).ToArray(), "--path");
+
+static int RunEventValidate(string[] args)
+{
+    var path = CliArgParser.GetFlag(args, "--path");
+    var eventId = CliArgParser.GetFlag(args, "--id");
+    if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(eventId))
+    {
+        Console.Error.WriteLine("event_validate requires --path --id");
+        return 1;
+    }
+
+    return EventValidateCommand.Run(path, eventId, Console.Out);
+}
+
+static int RunScenarioLoad(string[] args)
+{
+    var path = CliArgParser.GetFlag(args, "--path");
+    if (string.IsNullOrWhiteSpace(path))
+    {
+        Console.Error.WriteLine("scenario_load requires --path <scenario.json>");
+        return 1;
+    }
+
+    if (!File.Exists(path))
+    {
+        return McpToolResult.WriteError(Console.Out, "NOT_FOUND", $"Scenario not found: {path}");
+    }
+
+    if (!ScenarioLoadGuard.TryLoad(path, Console.Out, out var document, out var loadExit))
+    {
+        return loadExit;
+    }
+
+    var editor = ScenarioDocumentEditor.Load(path);
+    return WriteOkWithValidation(Console.Out, path, new Dictionary<string, object?>
+    {
+        ["ok"] = true,
+        ["path"] = path,
+        ["editVersion"] = document.Metadata.EditVersion,
+        ["fileHash"] = editor.ComputeFileHash(),
+        ["missionCount"] = document.Missions.Count,
+        ["eventCount"] = document.Events?.Count ?? 0,
+        ["sideCount"] = document.Sides?.Count ?? 0,
+    });
+}
+
+static int RunScenarioSave(string[] args)
+{
+    var path = CliArgParser.GetFlag(args, "--path");
+    if (string.IsNullOrWhiteSpace(path))
+    {
+        Console.Error.WriteLine("scenario_save requires --path <scenario.json>");
+        return 1;
+    }
+
+    if (!File.Exists(path))
+    {
+        return McpToolResult.WriteError(Console.Out, "NOT_FOUND", $"Scenario not found: {path}");
+    }
+
+    var dest = CliArgParser.GetFlag(args, "--out") ?? path;
+    var editVersion = CliArgParser.GetIntFlag(args, "--edit-version", -1);
+
+    try
+    {
+        var editor = ScenarioDocumentEditor.Load(path);
+        if (editVersion >= 0)
+        {
+            editor.RequireEditVersion(editVersion, path);
+        }
+
+        editor.Save(dest);
+        return WriteOkWithValidation(Console.Out, dest, new Dictionary<string, object?>
+        {
+            ["ok"] = true,
+            ["path"] = dest,
+            ["editVersion"] = editor.Metadata.EditVersion,
+            ["fileHash"] = editor.ComputeFileHash(),
+        });
+    }
+    catch (ScenarioEditConflictException ex)
+    {
+        return McpToolResult.WriteError(
+            Console.Out,
+            ex.Code,
+            ex.Message,
+            new { currentEditVersion = ex.CurrentEditVersion, fileHash = ex.FileHash });
+    }
+    catch (Exception ex) when (ex is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
+    {
+        return McpToolResult.WriteError(Console.Out, "LOAD_FAILED", ex.Message);
+    }
+}
+
+/// <summary>
+/// AME-8.1: after a successful mutating authoring verb, re-run the Validation Engine
+/// and attach current findings without changing the mutation exit code (draft save stays allowed).
+/// </summary>
+static int RunAuthoringMutation(Func<int> run, string? scenarioPath)
+{
+    var originalOut = Console.Out;
+    using var captured = new StringWriter();
+    int exit;
+    Console.SetOut(captured);
+    try
+    {
+        exit = run();
+    }
+    finally
+    {
+        Console.SetOut(originalOut);
+    }
+
+    var mutationText = captured.ToString();
+    if (exit != 0 || string.IsNullOrWhiteSpace(scenarioPath) || !File.Exists(scenarioPath))
+    {
+        originalOut.Write(mutationText);
+        return exit;
+    }
+
+    try
+    {
+        using var mutationDoc = JsonDocument.Parse(mutationText);
+        using var validationWriter = new StringWriter();
+        ScenarioValidateCommand.Run(scenarioPath, quiet: false, validationWriter);
+        using var validationDoc = JsonDocument.Parse(validationWriter.ToString());
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            foreach (var prop in mutationDoc.RootElement.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, "validation", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                prop.WriteTo(writer);
+            }
+
+            writer.WritePropertyName("validation");
+            validationDoc.RootElement.WriteTo(writer);
+            writer.WriteEndObject();
+        }
+
+        originalOut.WriteLine(Encoding.UTF8.GetString(stream.ToArray()));
+        return exit;
+    }
+    catch (JsonException)
+    {
+        originalOut.Write(mutationText);
+        return exit;
+    }
+}
+
+static int WriteOkWithValidation(TextWriter output, string scenarioPath, Dictionary<string, object?> payload)
+{
+    using var validationWriter = new StringWriter();
+    ScenarioValidateCommand.Run(scenarioPath, quiet: false, validationWriter);
+    using var validationDoc = JsonDocument.Parse(validationWriter.ToString());
+    payload["validation"] = JsonSerializer.Deserialize<JsonElement>(validationDoc.RootElement.GetRawText());
+    return McpToolResult.WriteOk(output, payload);
 }
