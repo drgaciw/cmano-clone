@@ -98,7 +98,9 @@ must not redefine world truth.
 | Validation | ADR-008 parity — same fixture, same `ValidationReport` semantics on either host |
 | Replay | Baltic hash `17144800277401907079` is **host-independent**; an OS must not diverge it without a golden ADR |
 
-### 4. Authoritative CI host is Linux x64 (Buildkite)
+### 4. Authoritative CI host is Linux x64
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** The CI *system* is ADR-031 (Proposed): GitHub Actions on GitHub-hosted runners, with Buildkite retired only after parity. Until ADR-031 is Accepted and Phase 2 completes, both systems still run. This decision keeps the host OS/arch (Linux x64). It no longer names Buildkite as the sole authoritative CI system.
 
 ### 5. Dev-tooling OS quirks are not ship-matrix expansions
 
@@ -139,7 +141,7 @@ Running the Editor or a script on another OS locally does not add that OS to the
 ## Validation Criteria
 
 - [x] Product NFR platform text matches this matrix — `01-Project-Overview.md:166`
-- [x] Authoritative CI host is Linux x64 — `.buildkite/pipeline.yml`, `docs/engineering/buildkite-ci.md`
+- [x] Authoritative CI host is Linux x64 — `.github/workflows/dotnet-ci.yml` and, until ADR-031 Phase 2, `.buildkite/pipeline.yml`
 - [x] Cited ADR dependencies all resolve — ADR-001, 006, 008, 010, 011 verified present
 - [x] **Decision 2 verified clean** — spot-check run 2026-07-26 across all **489** `.cs` files in `Data`, `Sim`, and `Delegation`: **zero** OS preprocessor directives (`#if WINDOWS|LINUX|OSX|…`), **zero** runtime OS checks (`RuntimeInformation.IsOSPlatform`, `OperatingSystem.Is*`, `Environment.OSVersion`). Wall-clock reads and unseeded RNG also zero. Hardcoded separators: none harmful — repo-relative `/` constants resolved through BCL path APIs
 - [x] **x86-64-v2 baseline recorded** — DRG-742 (2026-11-14); baseline CPU check is part of the .NET 11 upgrade plan ([`docs/superpowers/plans/2026-11-12-dotnet-11-upgrade.md`](../superpowers/plans/2026-11-12-dotnet-11-upgrade.md))

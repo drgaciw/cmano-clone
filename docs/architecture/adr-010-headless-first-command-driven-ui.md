@@ -14,11 +14,13 @@ Architecture review 2026-06-03; Project Aegis UI, mission-editor, simulation, an
 
 ## Summary
 
-Project Aegis will remain **headless-first** at its deterministic core while adding Unity UI as a command-driven presentation client. `ProjectAegis.Data`, `ProjectAegis.Sim`, and `ProjectAegis.Delegation` stay pure C# assemblies with no `UnityEngine` dependency. Unity UI, editor surfaces, DOTS systems, and optional tools interact with those assemblies only through validated commands, DTOs, read-only projections, and adapter seams. Third-party inspector/serializer tooling such as Odin is rejected for core simulation, replay, scenario, and catalog data and postponed for editor-only convenience use.
+Project Aegis will remain **headless-first** at its deterministic core while adding Unity UI as a command-driven presentation client. `ProjectAegis.Data`, `ProjectAegis.Sim`, and `ProjectAegis.Delegation` stay pure C# assemblies with no `UnityEngine` dependency. Unity UI, editor surfaces, and optional tools interact with those assemblies only through validated commands, DTOs, read-only projections, and adapter seams. Third-party inspector/serializer tooling such as Odin is rejected for core simulation, replay, scenario, and catalog data and postponed for editor-only convenience use.
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Removed DOTS leftovers that still depended on superseded ADR-005. New CLI/MCP commands register through ADR-035 (Proposed). New panels get their own host file. Status stays **Accepted**.
 
 ## Context
 
-ADR-001 created `ProjectAegis.Sim` as the world-truth assembly and kept delegation consuming snapshots and emitting orders. ADR-005 selected Unity DOTS/ECS for scalable world-state execution, while preserving pure C# rules where possible. ADR-006 established `ProjectAegis.Data` as a Unity-free catalog/scenario layer. ADR-007 showed the C2 map UI already binding read-only projections rather than owning game state. ADR-008 made mission-editor validation deterministic, headless, and independent of Unity.
+ADR-001 created `ProjectAegis.Sim` as the world-truth assembly and kept delegation consuming snapshots and emitting orders. ADR-005 selected Unity DOTS/ECS for scalable world-state execution; that choice was **superseded 2026-07-07**. World state is managed headless C#. ADR-006 established `ProjectAegis.Data` as a Unity-free catalog/scenario layer. ADR-007 showed the C2 map UI already binding read-only projections rather than owning game state. ADR-008 made mission-editor validation deterministic, headless, and independent of Unity.
 
 Recent architecture review raised whether a headless-first structure becomes a liability once Project Aegis builds a full UI. The conclusion is that the UI should not replace headless architecture. Instead, the same command and projection contracts should support CLI, MCP, Unity runtime UI, Unity editor tools, and future agent/NL authoring flows.
 
@@ -28,7 +30,7 @@ The project has non-negotiable constraints:
 - CI must validate scenario, data, policy, delegation, and replay behavior without opening Unity.
 - Mission editor UI, MCP tools, and agent-generated edits must emit the same canonical scenario objects.
 - UI state such as selection, panel layout, camera position, and layer toggles must never become authoritative simulation input.
-- DOTS/ECS may execute world-state systems, but deterministic rules and domain contracts must remain testable outside the Unity player loop.
+- Deterministic rules and domain contracts must remain testable outside the Unity player loop.
 
 ## Decision
 
@@ -64,6 +66,8 @@ Unity UI must not:
 
 All authoritative UI actions must be expressible as deterministic commands that can also be driven by tests, CLI, MCP, or future agent authoring.
 
+New Mission Editor CLI / MCP commands register through the ADR-035 command registry (Proposed) rather than by adding another `Program.cs` case. New C2 panels get their own host file; they do not grow `MapPlaceholderPanelHost` or `GlobeMapProductHost`.
+
 ### 3. Read models and projections are the UI contract
 
 Presentation surfaces consume read-only view models built from snapshots, order logs, scenario DTOs, and validation reports.
@@ -88,10 +92,9 @@ The architecture distinguishes **engine-agnostic simulation rules** from **Unity
 | `ProjectAegis.Sim` | .NET only | Rules, policy, sensors, engagement, replay/order-log semantics |
 | `ProjectAegis.Delegation` | .NET only | Controllers, autonomy, decision pipeline |
 | `ProjectAegis.Delegation.UnityAdapter` | .NET only unless explicitly revised | Snapshot/order seams such as `ISimWorldSnapshot` and `IOrderSink` |
-| Unity DOTS / `ProjectAegis.Sim.Dots` / Unity project systems | Unity Entities/Burst/Jobs | ECS storage and execution, snapshot builders, order application |
 | `ProjectAegis.Unity` | UnityEngine/UI Toolkit | UI, scene hosts, editor surfaces, input, map rendering |
 
-DOTS/ECS can own high-performance runtime representation, but it must exchange data with the core through stable DTOs, snapshots, command queues, or adapter interfaces. Domain rules should be prototyped and tested in pure C# before being ported or mirrored into Burst/DOTS hot paths.
+Unity presentation exchanges data with the core through stable DTOs, snapshots, command queues, or adapter interfaces. Domain rules stay in pure C#. ADR-005 DOTS/ECS is superseded; this ADR does not revive it.
 
 ### 5. Odin and similar tooling are not core dependencies
 
@@ -102,7 +105,7 @@ Reasons:
 - they are Unity-centric and conflict with the no-`UnityEngine` boundary of `Data`, `Sim`, and `Delegation`;
 - Odin Serializer would add a third-party runtime serialization format inside determinism/replay boundaries;
 - Inspector-driven authoring does not align with canonical scenario JSON, MCP parity, and headless validation;
-- Odin's main strengths target `MonoBehaviour`/`ScriptableObject` workflows, while Project Aegis runtime scale depends on DOTS/ECS and pure DTO exports;
+- Odin's main strengths target `MonoBehaviour`/`ScriptableObject` workflows, while Project Aegis runtime scale depends on the managed headless sim and pure DTO exports;
 - paid package/version-locking and CI availability add avoidable onboarding and build risk.
 
 Odin may be reconsidered later only for **editor-only convenience tooling**, debug windows, or non-authoritative authoring helpers, protected by assembly boundaries and compile guards. Any such adoption requires a separate ADR or explicit architecture review.
@@ -120,16 +123,17 @@ Odin may be reconsidered later only for **editor-only convenience tooling**, deb
 ### Negative
 
 - Requires explicit command, service, projection, and adapter layers instead of direct UI-to-state edits.
-- Creates mapping work between canonical DTOs, ECS components, UI view models, and scene objects.
+- Creates mapping work between canonical DTOs, UI view models, and scene objects.
 - Some Unity inspector conveniences are unavailable for core data without wrapper assets.
-- High-performance DOTS implementations may need duplicate or generated data layouts from pure C# domain models.
 
 ### Compliance
 
 - New UI features must identify whether each state field is authoritative or presentation-only.
 - New authoritative UI actions must route through command/application-service paths that are testable without Unity.
 - New projections must be read-only and covered by headless tests where practical.
-- New Unity/DOTS systems that mirror core rules must document their DTO/snapshot seam and replay/determinism impact.
+- New Unity presentation systems that mirror core rules must document their DTO/snapshot seam and replay/determinism impact.
+- New CLI/MCP commands register through ADR-035 once that ADR is Accepted.
+- New panels get their own host file.
 - No third-party serializer may enter scenario, catalog, replay, order-log, or sim-state persistence without a new ADR.
 
 ## Alternatives Considered
@@ -140,7 +144,7 @@ Odin may be reconsidered later only for **editor-only convenience tooling**, deb
 | UI directly mutates sim/data/delegation internals | Bypasses validation, policy, logging, and deterministic command ordering |
 | Odin Serializer for save/load or scenario data | Adds non-project serialization semantics inside deterministic boundaries |
 | ScriptableObjects as canonical scenario/database source | Conflicts with canonical JSON/packages, SQLite/catalog snapshots, and CI tooling |
-| Full DOTS-only domain model | Makes policy, validation, replay, and CLI testing dependent on Unity packages/player loop |
+| Full DOTS-only domain model | Makes policy, validation, replay, and CLI testing dependent on Unity packages/player loop. ADR-005 is superseded |
 
 ## GDD Requirements Addressed
 
@@ -155,6 +159,6 @@ Odin may be reconsidered later only for **editor-only convenience tooling**, deb
 
 | Relationship | ADR / artifact |
 |--------------|----------------|
-| **Depends on** | ADR-001, ADR-005, ADR-006, ADR-007, ADR-008 |
+| **Depends on** | ADR-001, ADR-006, ADR-007, ADR-008. ADR-005 is superseded (2026-07-07) and is no longer a dependency |
 | **Enables** | Runtime C2 UI expansion, mission-editor UI, agentic scenario authoring, replay/AAR visualization |
 | **Conflicts with** | Any design that makes Unity UI, Odin serialization, scene objects, or ScriptableObjects authoritative for sim/scenario state |

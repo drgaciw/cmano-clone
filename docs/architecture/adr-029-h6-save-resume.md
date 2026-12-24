@@ -72,7 +72,7 @@ The game cannot be saved and resumed. The GDD says save/load "restores simTick, 
 ### Constraints
 
 - `DelegationBridge` hotpath: ZERO new lines (`AGENTS.md` L147/L150). `TryEnqueueHumanOrder`/`TryIssuePlayerCommand` may be **called**, not edited.
-- `SimulationSession`: frozen through Release v1.0 unless the owner waives that (frozen-hub addendum; `local-cloud-agent-routing.md` L80).
+- `SimulationSession`: frozen hub unless the owner waives that (frozen-hub addendum). The stale "through Release v1.0" end-date is retired 2026-12-24; the freeze itself stays in force until ADR-033's batch lands and a later owner decision replaces it with ADR-034 tiers.
 - Baltic v2 hash `17144800277401907079` and ReplayGolden 6/6 must be preserved. **No silent re-bless.** Baltic v3 goldens stay isolated.
 - ADR-003: save-only data must not enter `DecisionLog.ComputeFingerprint` input. ADR-004: tick order is unchanged.
 - `CatalogWriteGate`: extend-only. A save never writes through it.
@@ -91,7 +91,7 @@ The game cannot be saved and resumed. The GDD says save/load "restores simTick, 
 1. **Save model: (a) replay-to-tick, with an external input journal.** A save file is a versioned side-file envelope. It is never part of `DecisionLog` or `SimWorldHash`, and contains:
    - **Identity:** schema version; exact build id; scenario id and content hash; full catalog snapshot identity (`DbSnapshotStore` snapshot id plus a whole-catalog hash, not the sensor-only `CatalogSnapshotHasher` output alone); policy ids and hashes; global seed.
    - **Position:** observed tick (`state.SimTime`), pipeline tick (`SimClock.SimTick`), last sequence id.
-   - **Input journal:** an ordered list of every external public-API call that changed the run, with tick and arguments: `TryTakeDirectControl` and `TryReleaseDirectControl`; `TryEnqueueHumanOrder`; `TryIssuePlayerCommand` (CMD-31, keeping `commandId`); `TryEnqueueAttackOption` (preserves the salvo override); `TryApprovePendingOrder` and `TryRejectPendingOrder`; `TryRebindAgentTraits`; `PauseSim`, `TryResumeSim(explicitOverride)` and `SetTimeAccelerationFactor`; and any in-scope watch actions.
+   - **Input journal:** an ordered list of every external public-API call that changed the run, with tick and arguments: `TryTakeDirectControl` and `TryReleaseDirectControl`; `TryPauseAgentActions` and `TryResumeAgentActions` (`DRG-247`); `TryEnqueueHumanOrder`; `TryIssuePlayerCommand` (CMD-31, keeping `commandId`); `TryEnqueueAttackOption` (preserves the salvo override); `TryApprovePendingOrder` and `TryRejectPendingOrder`; `TryRebindAgentTraits`; `PauseSim`, `TryResumeSim(explicitOverride)` and `SetTimeAccelerationFactor`; `ContactOverrideCommand.TryReclassify` and `ContactOverrideCommand.TryDrop` (`DRG-272`); and any in-scope watch actions (registered in `InputCommandInventory`).
    - **Verification:** `DecisionLog.ComputeFingerprint()` SHA-256 via `OrderLogReplayFingerprint`, `Sim.LastWorldHash`, the checkpoint rows up to the save tick, and a **journal digest** over every recorded call in order. The digest is part of the envelope hash. `DecisionLog` and `Sim.LastWorldHash` do not move for state-only mutations, so they are not a sufficient accept check.
 2. **Journal capture sits at the command façade, not in the bridge.** A new `SessionInputJournal` type wraps the call site that UI, CLI and MCP commands already route through (ADR-010). It records the call and then forwards it unchanged to the existing public method. `DelegationBridge` and `SimulationSession` get no new members and no new lines. CMD-31/32/34 seams are wrapped, not modified. State-only mutations are journaled at that boundary before the call runs, and they are included in the journal digest. That set is `TryRebindAgentTraits`, `TryApprovePendingOrder`, `TryRejectPendingOrder`, `TryEnqueueAttackOption` (salvo override), `PauseSim`, `TryResumeSim`, `SetTimeAccelerationFactor`, and any later call that changes authority-bearing state without appending to `DecisionLog`. A mutation that lands without a journal row is a failed save: the envelope is not written. A restore that omits the row cannot pass, even when the log fingerprint and world hash match.
 3. **Restore swaps a replayable world in with the bridge.** A new `SaveResumeDriver` does not rebuild the bridge alone. `DelegationBridge.Tick` reads an `ISimWorldSnapshot` owned by the sim world and dispatches orders through an external `IOrderSink`. The driver:
@@ -207,7 +207,7 @@ After a successful candidate swap, the host re-publishes snapshots and projectio
 
 | Level | Grants | When |
 |---|---|---|
-| **W0 — No waiver (proposed)** | Nothing. Zero-touch holds through Release v1. | Default for H6 slice 1 |
+| **W0 — No waiver (proposed)** | Nothing. Zero-touch holds. | Default for H6 slice 1 |
 | **W1 — Narrow, conditional** | Named read-only accessors on `SimulationSession` or `Decision/SeededRng` (for example, an RNG draw counter or clock state). No `Tick`/hotpath change. GitNexus impact and separate owner ack per method. | Only if DRG-349 proves a state is not reproducible |
 | **W2 — Broad** | Load/hydrate API on `SimulationSession` for (b)/(c) | Only if the latency ceiling is broken. Separate ADR amendment. |
 
@@ -233,6 +233,7 @@ Additive. First slice (DRG-349), Surface: `src/ProjectAegis.Delegation.UnityAdap
 - [ ] Corrupt, truncated, wrong-build and wrong-catalog loads are rejected with before/after equality of the active world, snapshot, sink, and bridge.
 - [ ] Restore latency measured and within the owner's ceiling.
 - [ ] `git diff` shows zero lines in `DelegationBridge` hotpath methods and in `SimulationSession`.
+- [ ] **Named required test (amended 2026-12-24):** `SessionCommandFacadeInventoryTests` fails CI when a public command bypasses the journal. The test exists on stranded branch `sprint/s7-c2-interrupt-deeplink` and is **not** on `main` at `3fec2823`. ADR-037 (Proposed) lists it as a named required test once the façade lands on `main`.
 
 ## GDD Requirements Addressed
 
@@ -243,6 +244,8 @@ Additive. First slice (DRG-349), Surface: `src/ProjectAegis.Delegation.UnityAdap
 | same | Replay/Save | RPL-31 non-mutating failure | Isolated candidate world, snapshot, order sink, and bridge, swapped together only after the journal digest and fingerprints match |
 | `design/gdd/simulation-core-time.md` L126 | Sim core | Save/load restores tick, seed, RNG | Satisfied by re-simulation. Text amendment proposed (Neutral consequence). |
 | `Game-Requirements/requirements/08-Agentic-Architecture.md` §1 | Architecture | Lockstep first when multiplayer is in scope | Journal is lockstep-compatible. Multiplayer is deferred to its own ADR. |
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Journal list updated from the S7 branch record. Command inventory test named. Status stays **Accepted**. Save/resume code from S7 is still not on `main`.
 
 ## Related
 
