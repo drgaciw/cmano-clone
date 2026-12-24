@@ -177,6 +177,8 @@ public sealed class MissionThreadEvidenceLedgerTests
         Assert.That(roundTrip.BaselineContext!.CommitSha, Is.EqualTo("4b5b4ca1"));
         Assert.That(roundTrip.Entries[0].EvidenceId, Is.EqualTo("ev-1"));
         Assert.That(roundTrip.ReplayWorldHash, Is.EqualTo("17144800277401907079"));
+        Assert.That(roundTrip.OracleEvaluation?.Profile, Is.EqualTo("ci"));
+        Assert.That(roundTrip.OracleEvaluation?.Passed, Is.True);
         Assert.That(roundTrip.CiCorrelation?.Provider, Is.EqualTo("Buildkite"));
         Assert.That(roundTrip.CiCorrelation?.PipelineOrWorkflow, Is.EqualTo("gauntlet-oracle"));
         Assert.That(roundTrip.CiCorrelation?.RunId, Is.EqualTo("bk-101"));
