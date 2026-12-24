@@ -30,7 +30,7 @@ public static class GauntletOracleEvalCommand
         string? outPath,
         TextWriter output,
         string profile = GauntletOracleEvaluator.ProfileLadder) =>
-        Run(
+        RunWithEvidence(
             policyPath,
             policyDir,
             csvPath,
@@ -50,7 +50,7 @@ public static class GauntletOracleEvalCommand
     /// with optional baseline-context hash verification/emission and unified <see cref="EvidenceLedger"/> output.
     /// </summary>
     /// <returns>0 when every scenario Passed and baseline-context hashes matched; 1 otherwise.</returns>
-    public static int Run(
+    public static int RunWithEvidence(
         string? policyPath,
         string? policyDir,
         string? csvPath,
