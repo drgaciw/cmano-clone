@@ -22,8 +22,11 @@ dotnet test \
   --logger "trx;LogFileName=baltic-replay.trx" \
   --results-directory "$results_dir"
 
-# hash verification in replay gate
-grep -l "17144800277401907079" tests/regression/replay-golden-*.txt 2>/dev/null | head -2 || true
+# hash verification in replay gate — fail closed if the pinned hash is missing
+if ! grep -l "17144800277401907079" tests/regression/replay-golden-*.txt >/dev/null; then
+  echo "FAIL: pinned Baltic hash 17144800277401907079 missing from tests/regression/replay-golden-*.txt"
+  exit 1
+fi
 echo "CITE: release-train-scope-boundary-2026-06-24.md (replay 6/6, hash 17144800277401907079, ZERO bridge)"
 echo "=== verification-before END (replay) ==="
 
