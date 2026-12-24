@@ -13,7 +13,7 @@ Graph evidence (`impact(SimulationSession, upstream)`) matches the documented ar
 
 ## Decision
 
-1. **Treat `SimulationSession` as a frozen hub** for the Vertical Slice MVP and through Release v1.0 unless a scoped story explicitly authorizes hub edits with completed GitNexus impact analysis.
+1. **Treat `SimulationSession` as a frozen hub** unless a scoped story explicitly authorizes hub edits with completed GitNexus impact analysis. The stale "through Release v1.0" end-date is retired 2026-12-24 (Stage 1B). The freeze stays in force until the ADR-033 batch lands and drg replaces this blanket freeze with ADR-034 tiers. ADR-034 does not retire this addendum while Proposed.
 2. **Mandatory impact-before-edit gate:** Before any change to `SimulationSession` or its public orchestration contract, run `gitnexus impact` (upstream) on `SimulationSession`, report blast radius to reviewers, and obtain explicit approval when risk is **HIGH** or **CRITICAL**.
 3. **No hub refactor in Spirit 1 remediation:** This ADR records policy only. Product code is unchanged by this document.
 

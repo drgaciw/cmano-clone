@@ -6,7 +6,7 @@
 > **Closed through:** S81–S88 SE + ME P2 + PE complete; S89–S95 Release continuity through gauntlet productization  
 > **Verification floor:** suite **≥1638/0f**; Baltic hash **`17144800277401907079`** (immutable unless golden ADR)  
 > **Architecture authority:** `architecture-review-post-s93-2026-07-14.md` — ⚠️ **not resolvable from `main`**: it exists only on the unmerged draft branch `stack/post-editor/s93-asset-production` (PR #324, commit `805070e`). Until that PR merges, the operative authority is [architecture-re-matrix-post-s93-s96-2026-07-15.md](architecture-re-matrix-post-s93-s96-2026-07-15.md). See [DRG-41 gate](../../production/gate-checks/architecture-concerns-gate-2026-07-24.md).  
-> **Engine:** Unity 6.3 LTS (6000.3.14f1) + C# / .NET 8 (managed headless-first sim; ADR-005 DOTS/ECS superseded 2026-07-07) — [Unity VERSION](../engine-reference/unity/VERSION.md), [.NET / Learn](../engine-reference/dotnet/README.md)  
+> **Engine:** Unity 6.3 LTS (6000.3.27f2) + C# / .NET 11 (SDK 11.0.100; managed headless-first sim; ADR-005 DOTS/ECS superseded 2026-07-07) — [Unity VERSION](../engine-reference/unity/VERSION.md), [.NET / Learn](../engine-reference/dotnet/README.md)  
 > **GitNexus repo:** `cmano-clone` (refer to `.gitnexus/meta.json` for current symbol, relationship, and execution flow counts; re-analyze @ HEAD if stale)
 
 ## Purpose
@@ -187,7 +187,7 @@ Full matrix: expand as each GDD is approved (`/create-architecture` continuation
 
 ## ADR Index
 
-Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status values below mirror each ADR file on this branch (ADR-023…026 **Deferred** via merged #875 / Lane B — index rows updated to match; this PR still does **not** edit those ADR Status lines). ADR status changes must use a separate docs-only PR — see [README.md](README.md). Rows for ADR-032 and ADR-033 were added **2026-12-07** (DRG-775). ADR-032 was already **Accepted** in its own file; this row mirrors that file and does not change it. ADR-033 is **Proposed**.
+Index refreshed **2026-12-24** (Stage 1B HOTL ADR suite, docs-only). Status values below mirror each ADR file on this branch. ADR status changes must use a separate docs-only PR — see [README.md](README.md). ADR-034–038 and ADR-040 are **Proposed**. ADR-039 is **Proposed — NEEDS_OWNER + legal counsel**. ADR-012 canonical path is now in this folder. S41-03 is indexed as a debt note, not a numbered ADR.
 
 | ADR | Title | Status |
 |-----|-------|--------|
@@ -202,7 +202,7 @@ Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status value
 | [ADR-009](adr-009-combat-domain-validators.md) | Combat domain validators & damage order | **Accepted** (S26-09 stubs) |
 | [ADR-010](adr-010-headless-first-command-driven-ui.md) | Headless-first command-driven UI | **Accepted** |
 | [ADR-011](adr-011-platform-editor-excel-roundtrip.md) | Platform Editor — Excel round-trip on the write gate | **Accepted** |
-| [ADR-012](../adr/adr-0012-defer-toe-orbat-builder-requirement.md) | Defer formal requirements for a dedicated TO&E / ORBAT builder (outside this folder; Accepted 2026-06-20; not reused by ADR-033) | **Accepted** |
+| [ADR-012](adr-012-defer-toe-orbat-builder-requirement.md) | Defer formal requirements for a dedicated TO&E / ORBAT builder (relocated 2026-12-24; old path `docs/adr/adr-0012-…` redirects) | **Accepted** |
 | [ADR-013](adr-013-cmo-scenario-import-policy.md) | CMO scenario import — legal/policy stance | **Proposed** |
 | [ADR-014](adr-014-lua-compatibility-scope.md) | Lua compatibility scope — typed DSL first | **Accepted** |
 | [ADR-015](adr-015-agent-authored-scenario-transparency.md) | Agent-authored scenario transparency labeling | **Accepted** |
@@ -224,11 +224,19 @@ Index refreshed **2026-11-16** (DRG-771 Lane A / CMA-28 docs-sync). Status value
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
 | [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
 | [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file split and Delegation namespace cycles | **Proposed** |
-| [SimulationSession frozen hub](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) | SimulationSession frozen-hub addendum (Spirit 1) | Addendum |
+| [ADR-034](adr-034-diff-based-risk-tiered-change-authority.md) | Diff-based risk-tiered change authority | **Proposed** |
+| [ADR-035](adr-035-cli-command-registry-and-shared-file-splits.md) | CLI command registry and shared-file splits | **Proposed** |
+| [ADR-036](adr-036-commit-bound-evidence-and-batched-acceptance.md) | Commit-bound evidence and batched acceptance | **Proposed** |
+| [ADR-037](adr-037-architecture-fitness-checks-as-required-ci-gates.md) | Architecture fitness checks as required CI gates | **Proposed** |
+| [ADR-038](adr-038-forge-of-record-branch-lifetime-and-stack-rules.md) | Forge of record, branch lifetime, and stack rules | **Proposed** |
+| [ADR-039](adr-039-catalog-source-and-clean-room-policy.md) | Catalog source and clean-room policy (placeholder; no legal finding) | **Proposed — NEEDS_OWNER + legal counsel** |
+| [ADR-040](adr-040-decision-conflict-management-and-wave-parallelization.md) | Decision: conflict management, deconfliction, wave parallelization | **Proposed** |
+| [SimulationSession frozen hub](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) | SimulationSession frozen-hub addendum (Spirit 1); "through Release v1.0" end-date retired 2026-12-24; freeze still in force | Addendum |
+| [S41-03 debt note](../adr/s41-structural-debt-decision-telemetry-osint.md) | Structural-debt characterization (Decision / Telemetry / Osint). Not a numbered ADR | Debt note |
 
 ## Engine Note
 
-`/setup-engine` should pin Unity version under `docs/engine-reference/unity/` before implementation. Architecture uses managed pure C# / .NET 8 headless-first sim (ADR-005 DOTS/ECS superseded 2026-07-07; doc 08 §4).
+`/setup-engine` should pin Unity version under `docs/engine-reference/unity/` before implementation. Architecture uses managed pure C# / .NET 11 headless-first sim (ADR-005 DOTS/ECS superseded 2026-07-07; doc 08 §4).
 
 ## Traceability
 
