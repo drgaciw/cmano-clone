@@ -193,17 +193,25 @@ class MechanicalSafetyRepoTests(unittest.TestCase):
 
 
 class OwnerSignoffContextTests(unittest.TestCase):
-    def tearDown(self) -> None:
-        for key in (
-            "MECHANICAL_SAFETY_OWNER_SIGNOFF",
-            "GITHUB_EVENT_PATH",
-            "GITHUB_EVENT_NAME",
-            "GITHUB_TOKEN",
-            "GITHUB_REPOSITORY",
-            "BUILDKITE_PULL_REQUEST",
-            "BUILDKITE_REPO",
-        ):
-            os.environ.pop(key, None)
+    def setUp(self) -> None:
+        # Clear the process environment for each test so GitHub Actions /
+        # Buildkite runner vars cannot leak in. Restore the original mapping
+        # afterwards so this class cannot leak an empty env to later tests.
+        patcher = mock.patch.dict(os.environ, {}, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_ambient_github_event_does_not_override_buildkite_pr(self) -> None:
+        # Runner GITHUB_EVENT_PATH / GITHUB_EVENT_NAME must not leak into this
+        # class: resolve_pr_number() prefers the event payload over Buildkite.
+        self.assertNotIn("GITHUB_EVENT_PATH", os.environ)
+        self.assertNotIn("GITHUB_EVENT_NAME", os.environ)
+        os.environ["BUILDKITE_PULL_REQUEST"] = "948"
+        os.environ["BUILDKITE_REPO"] = "git@github.com:drgaciw/cmano-clone.git"
+        os.environ["GITHUB_TOKEN"] = "token"
+        with mock.patch.object(safety.gate.GitHubApi, "owner_signoff", return_value=True) as signoff:
+            self.assertTrue(safety.owner_signoff_from_env())
+            signoff.assert_called_once_with(948)
 
     def test_buildkite_pr_reads_signoff_when_token_available(self) -> None:
         os.environ["BUILDKITE_PULL_REQUEST"] = "948"
