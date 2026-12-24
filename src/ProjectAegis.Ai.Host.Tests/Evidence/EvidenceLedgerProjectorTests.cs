@@ -11,6 +11,23 @@ namespace ProjectAegis.Ai.Host.Tests.Evidence;
 [TestFixture]
 public sealed class EvidenceLedgerProjectorTests
 {
+    [TestCase(CommsState.Nominal, CommsState.Denied, true)]
+    [TestCase(CommsState.Denied, CommsState.Nominal, false)]
+    [TestCase(CommsState.Nominal, CommsState.Degraded, false)]
+    public void Comms_transition_preserves_node_and_states(CommsState previous, CommsState current, bool unavailable)
+    {
+        var log = new DecisionLog();
+        log.Append(OrderLogEntryFactories.FromCommsStateChange(
+            new CommsStateChangeRecord(1, 1.0, 1, "u1", previous, current, "transition")));
+        var projected = new EvidenceProjector().Project(log,
+            new EvidenceProjectionRequest("build-1", "baltic-patrol", "rev-1", ViewingSide.Blue, DebriefMode: true, FingerprintPrefix: "fp"));
+        var link = EvidenceLedgerAdapter.FromEvidenceDocument(projected.Document, "ledger").Entries.Single().DataLink!;
+        Assert.That(link.NetworkOrUnitId, Is.EqualTo("u1"));
+        Assert.That(link.PreviousState, Is.EqualTo(previous.ToString()));
+        Assert.That(link.CommsState, Is.EqualTo(current.ToString()));
+        Assert.That(link.OutOfCommsUnknown, Is.EqualTo(unavailable));
+    }
+
     [Test]
     public void Adapts_evidence_document_into_typed_mission_thread_ledger_without_mutating_order_log()
     {

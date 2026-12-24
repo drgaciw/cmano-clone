@@ -220,6 +220,12 @@ public static class ThreeLayerCombatOracleEvaluator
                 failures.Add("Layer 3 (Rendered / DRG-235): keyboard and pointer interactions must be verified separately from callback automation.");
             }
 
+            if (rendered.EvidenceClass is not (OracleEvidenceClass.EditorPlayMode or OracleEvidenceClass.OwnerAcceptedWalk))
+            {
+                layer3Pass = false;
+                failures.Add($"Layer 3 (Rendered): '{rendered.EvidenceClass}' is not rendered evidence.");
+            }
+
             if (rendered.OwnerWalkCompleted && rendered.EvidenceClass != OracleEvidenceClass.OwnerAcceptedWalk)
             {
                 layer3Pass = false;

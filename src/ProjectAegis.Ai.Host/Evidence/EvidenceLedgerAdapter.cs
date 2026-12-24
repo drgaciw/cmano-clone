@@ -103,9 +103,9 @@ public static class EvidenceLedgerAdapter
                 AuthoritativeSource: source,
                 DataLink: new DataLinkEvidenceFact(
                     NetworkOrUnitId: ReadString(attrs, "unitId") ?? entry.UnitId ?? "comms",
-                    CommsState: entry.Summary ?? "Updated",
-                    PreviousState: null,
-                    OutOfCommsUnknown: entry.Kind == EvidenceEntryKind.CommsStateChange,
+                    CommsState: ReadString(attrs, "newState") ?? entry.Summary ?? "Unknown",
+                    PreviousState: ReadString(attrs, "previousState"),
+                    OutOfCommsUnknown: (ReadString(attrs, "newState") ?? entry.Summary) is not ("Nominal" or "Degraded"),
                     ShareLagTicks: null,
                     ReasonCode: ReadString(attrs, "reason"))),
 

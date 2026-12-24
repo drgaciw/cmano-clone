@@ -46,6 +46,13 @@ public sealed class ThreeLayerCombatOracleTests
         Assert.That(verdict.Layer3RenderedAccessibilityPassed, Is.True);
         Assert.That(verdict.OwnerAcceptanceClaimed, Is.False);
         Assert.That(verdict.Failures, Is.Empty);
+
+        foreach (var source in new[] { OracleEvidenceClass.FixtureOnly, OracleEvidenceClass.HeadlessProjection, OracleEvidenceClass.ProxySmoke })
+        {
+            var rejected = ThreeLayerCombatOracleEvaluator.Evaluate(sim, projection, rendered with { EvidenceClass = source });
+            Assert.That(rejected.Layer3RenderedAccessibilityPassed, Is.False, source.ToString());
+            Assert.That(rejected.Passed, Is.False, source.ToString());
+        }
     }
 
     [Test]

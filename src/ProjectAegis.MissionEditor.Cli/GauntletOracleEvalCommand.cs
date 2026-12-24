@@ -277,6 +277,7 @@ public static class GauntletOracleEvalCommand
             WriteFileWithDirs(baselineContextOutPath, EvidenceLedgerSerializer.ToBaselineContextJson(baselineContext) + Environment.NewLine);
         }
 
+        WriteSummary(output, outPath, ok: allPassed, allPassed: allPassed, scenarios: scenarioResults);
         if (!string.IsNullOrWhiteSpace(ledgerOutPath))
         {
             var primaryScenario = scenarioNames.FirstOrDefault() ?? "gauntlet-batch";
@@ -298,8 +299,10 @@ public static class GauntletOracleEvalCommand
                 RequiredLayer: AcceptanceEvidenceLayer.Headless,
                 ExecutionCommandOrSteps: $"gauntlet_oracle_eval --profile {profile}",
                 Result: allPassed ? "PASS" : "FAIL",
-                ArtifactLocation: outPath ?? csvPath,
-                ArtifactSha256: csvSha256,
+                ArtifactLocation: string.IsNullOrWhiteSpace(outPath) ? csvPath : outPath,
+                ArtifactSha256: string.IsNullOrWhiteSpace(outPath)
+                    ? csvSha256
+                    : EvidenceLedgerSerializer.ComputeFileSha256Hex(outPath),
                 CollectedAtUtc: DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
                 Counts: new FloorVsObservedCounts(
                     DeclaredFloor: policyPaths.Count,
@@ -333,7 +336,6 @@ public static class GauntletOracleEvalCommand
             WriteFileWithDirs(ledgerOutPath, EvidenceLedgerSerializer.ToCanonicalJson(ledger) + Environment.NewLine);
         }
 
-        WriteSummary(output, outPath, ok: allPassed, allPassed: allPassed, scenarios: scenarioResults);
         return allPassed ? 0 : 1;
     }
 
