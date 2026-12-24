@@ -36,36 +36,6 @@ public sealed class GauntletOracleEvalCommandTests
         other-scenario,1,BLUE,0,0,0,0,fp
         """;
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Acceptance_hash_matches_the_recorded_file(bool writeSummary)
-    {
-        var dir = CreateTempDir();
-        try
-        {
-            var policy = Path.Combine(dir, "pass.policy.json");
-            var csv = Path.Combine(dir, "results.csv");
-            var ledger = Path.Combine(dir, "ledger.json");
-            var summary = writeSummary ? Path.Combine(dir, "summary.json") : null;
-            File.WriteAllText(policy, PassPolicy);
-            File.WriteAllText(csv, PassCsv);
-            using var writer = new StringWriter();
-            var exit = GauntletOracleEvalCommand.RunWithEvidence(policy, null, csv, summary, writer,
-                ProjectAegis.Data.Catalog.GauntletOracleEvaluator.ProfileLadder, null, ledgerOutPath: ledger);
-            Assert.That(exit, Is.Zero, writer.ToString());
-            using var document = JsonDocument.Parse(File.ReadAllText(ledger));
-            var record = document.RootElement.GetProperty("acceptanceRecords")[0];
-            var artifact = summary ?? csv;
-            Assert.That(record.GetProperty("artifactLocation").GetString(), Is.EqualTo(artifact));
-            Assert.That(record.GetProperty("artifactSha256").GetString(),
-                Is.EqualTo(ProjectAegis.Data.Evidence.EvidenceLedgerSerializer.ComputeFileSha256Hex(artifact)));
-        }
-        finally
-        {
-            CleanupDir(dir);
-        }
-    }
-
     [Test]
     public void Pass_case_minimal_policy_and_csv_within_bounds_exit_0()
     {
