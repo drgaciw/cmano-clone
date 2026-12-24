@@ -365,6 +365,60 @@ public sealed class SaveResumeDriverTests
     }
 
     [Test]
+    public void Restore_journals_load_time_pause_so_second_save_after_paused_ticks_replays()
+    {
+        BalticV3SideRegistry.ClearScenarioSides();
+        try
+        {
+            var (host, firstSaveBytes) = BuildActiveHostAndSaveAtTick(
+                ticks: 3,
+                scenarioPolicyId: "baltic-patrol",
+                seed: 42);
+
+            var firstRestore = SaveResumeDriver.TryRestore(host, firstSaveBytes);
+            Assert.That(firstRestore.Succeeded, Is.True, firstRestore.FailureReason);
+
+            var restored = host.Active;
+            Assert.That(restored.Bridge.Session!.IsSimPaused, Is.True, "Restored session must be paused-on-load.");
+            Assert.That(
+                restored.Facade.Journal.Rows.Any(r => r.CommandKind == "pause_sim"),
+                Is.True,
+                "Load-time pause must be recorded in replayable journal history.");
+
+            var pipelineTickAtLoad = restored.Stepper.PipelineTick;
+            for (var i = 0; i < 2; i++)
+            {
+                restored.Stepper.StepOneObservedTick();
+                restored.World.AdvanceKinematics(1.0);
+                restored.Facade.SyncShadowStateAfterTick();
+            }
+
+            Assert.That(restored.Bridge.Session.IsSimPaused, Is.True);
+            Assert.That(
+                restored.Stepper.PipelineTick,
+                Is.EqualTo(pipelineTickAtLoad),
+                "Paused observed ticks must not advance the pipeline clock.");
+
+            var secondCapture = restored.Facade.TryCaptureEnvelope(
+                restored.Identity,
+                restored.Stepper.CheckpointStore,
+                restored.Stepper.CombinedWorldHash);
+            Assert.That(secondCapture.Succeeded, Is.True, secondCapture.FailureReason);
+            var secondSaveBytes = SaveEnvelopeSerializer.SerializeToUtf8Bytes(secondCapture.Value!);
+
+            var secondRestore = SaveResumeDriver.TryRestore(host, secondSaveBytes);
+            Assert.That(secondRestore.Succeeded, Is.True, secondRestore.FailureReason);
+            Assert.That(host.Active.Bridge.Session!.IsSimPaused, Is.True);
+            Assert.That(host.Active.Stepper.PipelineTick, Is.EqualTo(pipelineTickAtLoad));
+            Assert.That(host.Active.Stepper.ObservedTick, Is.EqualTo(restored.Stepper.ObservedTick));
+        }
+        finally
+        {
+            BalticV3SideRegistry.ClearScenarioSides();
+        }
+    }
+
+    [Test]
     public void ReplayableSimWorld_forwards_to_standalone_inner_sink_and_guards_against_reentrancy()
     {
         var world = new ReplayableSimWorld();

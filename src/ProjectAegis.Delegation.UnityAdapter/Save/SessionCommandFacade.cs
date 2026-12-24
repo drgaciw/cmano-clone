@@ -52,8 +52,17 @@ public sealed class SessionCommandFacade
 
     public SessionInputJournal Journal { get; }
 
-    public void SyncShadowStateAfterTick() =>
+    /// <summary>
+    /// Refresh the authority shadow after an observed tick. Tick-invariant
+    /// mutations that bypassed the façade (for example a direct
+    /// <c>SetTimeAccelerationFactor</c>) are latched before the post-tick
+    /// baseline is accepted, so a later save cannot forget them.
+    /// </summary>
+    public void SyncShadowStateAfterTick()
+    {
+        LatchTickInvariantUnjournaledMutations();
         _shadowState = CaptureAuthorityShadowState();
+    }
 
     public bool VerifyNoUnjournaledMutations(out string? violation)
     {
@@ -645,6 +654,21 @@ public sealed class SessionCommandFacade
                 AutonomyLevel: autonomy));
         RefreshShadowAfterAcceptedCommand(preCommandViolation);
         return true;
+    }
+
+    private void LatchTickInvariantUnjournaledMutations()
+    {
+        if (_latchedUnjournaledViolation is not null)
+        {
+            return;
+        }
+
+        var live = CaptureAuthorityShadowState();
+        if (_shadowState.TimeAccelerationFactor != live.TimeAccelerationFactor)
+        {
+            _latchedUnjournaledViolation =
+                "Unjournaled mutation detected on SimClock outside SessionCommandFacade.";
+        }
     }
 
     private string? CapturePreCommandViolation()

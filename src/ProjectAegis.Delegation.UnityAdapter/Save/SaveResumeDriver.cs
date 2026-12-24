@@ -267,7 +267,17 @@ public static class SaveResumeDriver
 
             // Step 8 (Clear watch flags, pause candidate, atomic swap)
             ClearWatchFlags(candidateStepper.Bridge.Session?.WatchQueue);
-            candidateStepper.Bridge.Session?.PauseSim();
+            // Watch-flag reset is load-time policy; accept it before journaling pause.
+            candidateFacade.SyncShadowStateAfterTick();
+            if (candidateStepper.Bridge.Session is not null &&
+                !candidateFacade.TryPauseSim(out var pauseReason))
+            {
+                RestoreSideRegistrySnapshot(activeSideSnapshot);
+                return SaveResult<SaveResumeSessionUnit>.Fail(
+                    SaveFailureCode.ReplayCommandFailed,
+                    pauseReason ?? "Failed to pause candidate after restore.");
+            }
+
             candidateFacade.SyncShadowStateAfterTick();
 
             var candidateUnit = new SaveResumeSessionUnit(

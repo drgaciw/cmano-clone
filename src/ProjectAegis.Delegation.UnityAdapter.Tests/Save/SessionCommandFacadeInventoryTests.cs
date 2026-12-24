@@ -7,6 +7,7 @@ using ProjectAegis.Delegation.Decision;
 using ProjectAegis.Delegation.Input;
 using ProjectAegis.Delegation.Policy;
 using ProjectAegis.Delegation.Traits;
+using ProjectAegis.Delegation.UnityAdapter.Baltic;
 using ProjectAegis.Delegation.UnityAdapter.Bridge;
 using ProjectAegis.Delegation.UnityAdapter.Save;
 using ProjectAegis.Delegation.Watch;
@@ -296,6 +297,49 @@ public sealed class SessionCommandFacadeInventoryTests
             Assert.That(capture.FailureCode, Is.EqualTo(SaveFailureCode.UnjournaledMutationDetected));
             Assert.That(capture.FailureReason, Does.Contain("DecisionLog"));
         }
+    }
+
+    [Test]
+    public void Bypassed_SetTimeAccelerationFactor_then_tick_and_sync_latches_violation_and_blocks_capture()
+    {
+        const string scenarioId = "baltic-patrol";
+        const int seed = 42;
+        var world = new ReplayableSimWorld();
+        var stepper = BalticReplayStepper.Create(
+            seed: seed,
+            scenarioPolicyId: scenarioId,
+            mvpEngagement: true,
+            externalOrderSink: world,
+            reportWatchTransitions: false);
+        world.BindInnerSnapshot(stepper.Snapshot, stepper.Bridge.Registry, seed);
+        var facade = new SessionCommandFacade(
+            stepper.Bridge,
+            observedTickProvider: () => stepper.ObservedTick,
+            combinedWorldHashProvider: () => stepper.CombinedWorldHash);
+
+        stepper.StepOneObservedTick();
+        world.AdvanceKinematics(1.0);
+        facade.SyncShadowStateAfterTick();
+
+        stepper.Bridge.Session!.SetTimeAccelerationFactor(4);
+        stepper.StepOneObservedTick();
+        world.AdvanceKinematics(1.0);
+        facade.SyncShadowStateAfterTick();
+
+        Assert.That(facade.Journal.Rows.Any(r => r.Arguments.AccelerationFactor == 4), Is.False);
+        Assert.That(facade.VerifyNoUnjournaledMutations(out var violation), Is.False);
+        Assert.That(violation, Does.Contain("SimClock"));
+
+        var identity = SaveIdentityContext.Create(
+            buildId: "test-build-1.0",
+            scenarioPolicyId: scenarioId,
+            catalogSnapshotId: "snap-test",
+            catalogReader: CatalogReaderFactory.ResolveForScenario(scenarioId),
+            globalSeed: seed);
+        var capture = facade.TryCaptureEnvelope(identity, stepper.CheckpointStore, stepper.CombinedWorldHash);
+        Assert.That(capture.Succeeded, Is.False);
+        Assert.That(capture.FailureCode, Is.EqualTo(SaveFailureCode.UnjournaledMutationDetected));
+        Assert.That(capture.FailureReason, Does.Contain("SimClock"));
     }
 
     [Test]
