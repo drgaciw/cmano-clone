@@ -42,6 +42,8 @@ public sealed class DegradedModePolicyTests
         Assert.That(combined.AllowAutonomousOrSilentFallback, Is.False);
         Assert.That(combined.RequiresOperatorDisclosure, Is.True);
         Assert.That(combined.ActiveConditions, Has.Count.EqualTo(5));
+        Assert.That(combined.DisclosureCodes, Has.Count.EqualTo(5));
+        Assert.That(combined.DisclosureCodes, Is.EquivalentTo(DegradedModePolicy.Rules.Select(r => r.DisclosureCode)));
         Assert.That(combined.Disposition, Is.EqualTo(DegradedModeDisposition.FailClosedWithhold));
         Assert.That(combined.OperatorDisclosure, Does.Contain("multi-fault"));
     }

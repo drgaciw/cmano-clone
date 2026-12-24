@@ -92,6 +92,9 @@ public sealed class AgentDecisionProvenanceTests
             var detail = DecisionLogDeepLinkProjection.Inspect(orchestratorPreset.DecisionLog, entry.SequenceId);
             var expectedSnapshot = payload.PolicySnapshotId ?? 0UL;
             var expectedPersonality = string.IsNullOrWhiteSpace(payload.Personality) ? "unspecified" : payload.Personality;
+            Assert.That(detail.Found, Is.True);
+            Assert.That(detail.EntryKind, Is.EqualTo(OrderLogEntryKind.AgentDecision));
+            Assert.That(detail.AgentId, Is.EqualTo(payload.AgentId.Value));
             Assert.That(detail.PolicySnapshotId, Is.EqualTo(expectedSnapshot));
             Assert.That(detail.Personality, Is.EqualTo(expectedPersonality));
             Assert.That(detail.Fields.Any(f => f.Key == "PolicySnapshotId"), Is.True);
@@ -105,6 +108,8 @@ public sealed class AgentDecisionProvenanceTests
             PlayerInfoModel.DelegationFog,
             foggedEntry.SequenceId);
         Assert.That(liveFogged.Found, Is.False);
+        Assert.That(liveFogged.EntryKind, Is.Null);
+        Assert.That(liveFogged.AgentId, Is.Null);
         Assert.That(liveFogged.UnavailableReason, Is.EqualTo(DecisionLogDeepLinkProjection.UnavailableReasonCode));
         Assert.That(liveFogged.Personality, Is.Null);
         Assert.That(liveFogged.PolicySnapshotId, Is.Null);

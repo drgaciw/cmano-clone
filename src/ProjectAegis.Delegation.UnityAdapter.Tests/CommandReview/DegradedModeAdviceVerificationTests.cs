@@ -38,10 +38,25 @@ public sealed class DegradedModeAdviceVerificationTests
         var detail = DecisionLogDeepLinkProjection.Inspect(log, seq);
         var bound = DecisionLogDeepLinkBinder.Bind(detail);
 
+        Assert.That(detail.EntryKind, Is.EqualTo(OrderLogEntryKind.AgentDecision));
+        Assert.That(detail.AgentId, Is.EqualTo("agent-1"));
+        Assert.That(bound.Visible, Is.True);
+        Assert.That(bound.Found, Is.True);
+        Assert.That(bound.SequenceId, Is.EqualTo(seq));
+        Assert.That(bound.HeaderLine, Does.Contain($"SEQ #{seq}"));
+        Assert.That(bound.AttributionLine, Does.Contain("agent-1"));
+        Assert.That(bound.RationaleLine, Does.Contain("organic lock"));
         Assert.That(bound.TelemetryLine, Does.Contain("PolicySnap: 91"));
         Assert.That(bound.TelemetryLine, Does.Contain("Personality: Cautious"));
+        Assert.That(bound.AlternativeLines, Is.Not.Empty);
         Assert.That(bound.FieldLines, Has.Some.Contains("PolicySnapshotId: 91"));
         Assert.That(bound.FieldLines, Has.Some.Contains("Personality: Cautious"));
+        Assert.That(bound.UnavailableText, Is.Empty);
+
+        var missing = DecisionLogDeepLinkBinder.Bind(DecisionLogDeepLinkProjection.Inspect(log, sequenceId: 999));
+        Assert.That(missing.Visible, Is.True);
+        Assert.That(missing.Found, Is.False);
+        Assert.That(missing.UnavailableText, Is.EqualTo(DecisionLogDeepLinkProjection.UnavailableReasonCode));
     }
 
     [Test]
@@ -57,6 +72,7 @@ public sealed class DegradedModeAdviceVerificationTests
         Assert.That(unknownSkill.Result, Is.Null);
         Assert.That(unknownSkill.Assessment.IsDegraded, Is.True);
         Assert.That(unknownSkill.Assessment.ActiveConditions, Does.Contain(DegradedModeCondition.ModelOrSkillUnavailable));
+        Assert.That(unknownSkill.Assessment.DisclosureCodes, Does.Contain("DEGRADED_MODEL_OR_SKILL_UNAVAILABLE"));
         Assert.That(unknownSkill.Assessment.AllowAutonomousOrSilentFallback, Is.False);
         Assert.That(unknownSkill.IsFireOrder, Is.False);
         Assert.That(unknownSkill.IsWeaponsReleaseAuthorization, Is.False);
