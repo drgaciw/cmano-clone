@@ -16,6 +16,7 @@ using NUnit.Framework;
 /// DRG-247 KNOWN GAP characterization. These tests pin current (buggy) behavior so the
 /// suite stays green today and fails when a follow-up fix lands. Do not "fix" production
 /// from this fixture. G1 and G3a fixes are separate follow-up PRs per Decision.
+/// G2 closed in DRG-349 (H6 save/resume): pause/resume agent commands now exist.
 /// </summary>
 [TestFixture]
 public sealed class HitlSeamKnownGapCharacterizationTests
@@ -291,11 +292,12 @@ public sealed class HitlSeamKnownGapCharacterizationTests
     }
 
     /// <summary>
-    /// KNOWN GAP G2: main has no pause/resume agent command. Take/release are the only
-    /// orchestrator handoff APIs; pause is a distinct AGD-06 AC that is not shipped.
+    /// CLOSED GAP G2: H6 save/resume (DRG-349) ships pause/resume agent commands on
+    /// <see cref="DelegationOrchestrator"/>. Take/release remain the handoff APIs;
+    /// pause/resume suspend and restore autonomous decisions without swapping the controller.
     /// </summary>
     [Test]
-    public void KnownGap_G2_orchestrator_has_no_pause_or_resume_agent_command()
+    public void ClosedGap_G2_orchestrator_exposes_pause_and_resume_agent_commands()
     {
         var names = typeof(DelegationOrchestrator)
             .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
@@ -304,11 +306,8 @@ public sealed class HitlSeamKnownGapCharacterizationTests
 
         Assert.That(names, Does.Contain(nameof(DelegationOrchestrator.TryTakeDirectControl)));
         Assert.That(names, Does.Contain(nameof(DelegationOrchestrator.TryReleaseDirectControl)));
-        Assert.That(
-            names.Any(n => n.Contains("Pause", StringComparison.OrdinalIgnoreCase)
-                           || n.Contains("ResumeAgent", StringComparison.OrdinalIgnoreCase)),
-            Is.False,
-            "G2: no pause/resume agent command exists on DelegationOrchestrator.");
+        Assert.That(names, Does.Contain(nameof(DelegationOrchestrator.TryPauseAgentActions)));
+        Assert.That(names, Does.Contain(nameof(DelegationOrchestrator.TryResumeAgentActions)));
     }
 
     private static DelegationOrchestrator ManualApprovalOrchestrator(out UnitTarget unit)

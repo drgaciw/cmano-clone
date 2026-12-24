@@ -398,6 +398,59 @@ public sealed class DelegationOrchestrator
         return true;
     }
 
+    /// <summary>
+    /// DRG-247: suspend autonomous agent decisions for <paramref name="target"/> without clearing
+    /// tasking, changing <see cref="ControllerSlot.Active"/>, or emitting duplicate log entries.
+    /// </summary>
+    public bool TryPauseAgentActions(ICommandableTarget? target, double simTime)
+    {
+        if (AttachReplayViewer || target is null)
+        {
+            return false;
+        }
+
+        if (!ReferenceEquals(FindTarget(target.Id), target))
+        {
+            return false;
+        }
+
+        if (target.Slot.Active is not AgentController agent || agent.IsActionsPaused)
+        {
+            return false;
+        }
+
+        agent.PauseActions();
+        DecisionLog.AppendControllerChange(new ControllerChangeRecord(
+            0, simTime, target.Id, "Agent", "AgentPaused", agent.Id));
+        return true;
+    }
+
+    /// <summary>
+    /// DRG-247: restore autonomous agent decisions for <paramref name="target"/> when currently paused.
+    /// </summary>
+    public bool TryResumeAgentActions(ICommandableTarget? target, double simTime)
+    {
+        if (AttachReplayViewer || target is null)
+        {
+            return false;
+        }
+
+        if (!ReferenceEquals(FindTarget(target.Id), target))
+        {
+            return false;
+        }
+
+        if (target.Slot.Active is not AgentController agent || !agent.IsActionsPaused)
+        {
+            return false;
+        }
+
+        agent.ResumeActions();
+        DecisionLog.AppendControllerChange(new ControllerChangeRecord(
+            0, simTime, target.Id, "AgentPaused", "Agent", agent.Id));
+        return true;
+    }
+
     public GroupTarget? FindParentGroup(TargetId unitId)
     {
         foreach (var target in _targets)
