@@ -2,7 +2,7 @@
 
 **Scope:** Play Mode UAT of `DelegationSmoke` across five scenarios: `baltic-patrol`, `-classify`, `-comms`, `-mission-roe`, `-mission`.
 **Rounds:** originally at most **3**; extended to **6** by Jev's round-5 decision (`more_rounds` score 1.95 → 2 more rounds — see [`uat-jev-round5-decisions.md`](uat-jev-round5-decisions.md)). Extended to **7** by Jev's round-6d decision (`more_rounds` 1.09 → 1 more round); Jev's round-7 decision is **0 more rounds** (0.82). Stop earlier when every criterion is met.
-**Scoring:** each criterion has a mechanical check. Jev (`jev-worker`, typed `noul`) then judges whether the written evidence supports the criterion. **Script-first:** Jev can confirm a passing mechanical check; it never overrides a failed one. A criterion is **met** only when the mechanical check passes **and** Jev's `noul` is ≥ **0.80**.
+**Scoring:** each criterion has a mechanical check. **Decision** then judges whether the written evidence supports the criterion. **Script-first:** Decision can confirm a passing mechanical check; it never overrides a failed one. A criterion is **met** only when the mechanical check passes **and** Decision's score is ≥ **0.80**. Historical rounds below still record the retired Jev judge as contemporaneous evidence; the living arbiter is Decision (Stage 1B, 2026-12-24).
 
 ## Criteria
 

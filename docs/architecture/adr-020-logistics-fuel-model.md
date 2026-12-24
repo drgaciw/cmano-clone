@@ -10,7 +10,7 @@
 
 ## Last Verified
 
-2026-07-24 (DRG-44 closeout research; call-site audit verified against source)
+2026-12-24 against `main` `3fec2823a0433a88b5195b18d598e23b5f0c49ee`. `DelegationBridge.cs` now derives `deltaSeconds` from elapsed `SimTime` (ADR-020 Decision 1 / DRG-50). `FuelStateProjection` still recomputes from `ScenarioLogisticsSettings.RemainingFuelKg` / `RemainingFuelFraction`.
 
 ## Decision Makers
 
@@ -18,7 +18,7 @@ Owner sign-off 2026-07-24; DRG-44 research + closeout; `logistics-magazines.md` 
 
 ## Summary
 
-Records the architecture of **deterministic fuel burn** — per-unit fuel drain over sim time with NOMINAL / JOKER / BINGO band transitions logged to the order log. The mechanism ships (`FuelLedger`, `FuelTimelineTracker`, `ScenarioLogisticsSettings`) and is enabled in three scenarios. This ADR closes `TR-logistics-003` by recording five decisions that were previously implicit — most importantly **the tick↔wallclock contract**, whose absence is a live defect (DRG-50).
+Records the architecture of **deterministic fuel burn** — per-unit fuel drain over sim time with NOMINAL / JOKER / BINGO band transitions logged to the order log. The mechanism ships (`FuelLedger`, `FuelTimelineTracker`, `ScenarioLogisticsSettings`) and is enabled in three scenarios. This ADR closes `TR-logistics-003` by recording five decisions that were previously implicit — most importantly **the tick↔wallclock contract**. DRG-50's cadence fix has landed on `main`; Decision 4 de-duplication remains open (amended 2026-12-24).
 
 ## Engine Compatibility
 
@@ -27,7 +27,7 @@ Records the architecture of **deterministic fuel burn** — per-unit fuel drain 
 | Engine | Unity 6.3 LTS + .NET 8 headless |
 | Unity APIs | None — `FuelLedger` is plain C# in `ProjectAegis.Sim` (ADR-001 boundary holds) |
 | Burst/Jobs | Not applicable |
-| Risk | **MEDIUM** — the contract in Decision 1 requires a fix in `DelegationBridge`, which is under the ZERO-hotpath-edit invariant |
+| Risk | **MEDIUM** historically. Decision 1's bridge cadence fix has landed; Decision 4 de-duplication is still open |
 
 ## ADR Dependencies
 
@@ -59,19 +59,9 @@ Fingerprint safety is already handled: fuel doubles route through `FingerprintFl
 
 ### 1. `Tick()` callers must report **real elapsed sim-time**; the bridge must not assume a cadence
 
-This is the load-bearing decision, and it is **currently violated**.
+**Decision: `deltaSeconds` must be derived from actual elapsed sim time, never a literal.** The bridge tracks the previous tick's `SimTime` and passes the difference.
 
-`DelegationBridge.cs:378` passes a hardcoded `1.0`:
-
-```csharp
-var drain = _fuelTimeline.Drain(simTick, snapshot.SimTime, 1.0, unitIds);
-```
-
-That is correct only if every caller advances exactly one simulated second per call. `BalticReplayHarness` does. **`SimplePlayModeSimHost` does not** — it advances `simTimeStep` (default `1f/60f`) inside `Update()` and still drains a full second, producing a **~60× over-drain**. Verified end-to-end; tracked as **DRG-50**.
-
-**Decision: `deltaSeconds` must be derived from actual elapsed sim time, never a literal.** The bridge should track the previous tick's `SimTime` and pass the difference.
-
-> ⚠️ The fix touches `DelegationBridge`, which is under the **ZERO hotpath edit** invariant. It is therefore gated on its own impact analysis and full-suite verification — this ADR authorises the *contract*, not an unreviewed edit.
+> **Amended 2026-12-24 (Stage 1B, docs-only).** The stale "currently violated" text is retired. On `main` at `3fec2823`, `DelegationBridge` derives `deltaSeconds` from elapsed `SimTime` (`DelegationBridge.cs` around the ADR-020 / DRG-50 comment). The historical defect was a hardcoded `1.0`, which over-drained under `SimplePlayModeSimHost`. DRG-50's contract fix is recorded as landed. Decision 4 remains open.
 
 ### 2. Constant burn rate for MVP-2; throttle and altitude deferred
 
@@ -90,7 +80,7 @@ The GDD describes `burn = baseBurnRate * throttleFactor` with an altitude term. 
 Two computations are live today:
 
 - `FuelLedger.AdvanceTick` — per-tick accumulator; feeds the order log, and therefore the fingerprint
-- `ScenarioLogisticsSettings.RemainingFuelKg(simTime)` / `RemainingFuelFraction(simTime)` — closed form; feeds `FuelStateProjection` (`:19,30`), which uses it for **both the displayed kg and the band state**
+- `ScenarioLogisticsSettings.RemainingFuelKg(simTime)` / `RemainingFuelFraction(simTime)` — closed form; feeds `FuelStateProjection` (`src/ProjectAegis.Delegation/Projection/FuelStateProjection.cs` lines 19 and 30), which uses it for **both the displayed kg and the band state**
 
 They agree only while `Σ(deltaSeconds passed to Drain) == elapsed simTime`. Under the Decision 1 violation they diverge, and the gap **compounds every frame** — so the message log can announce BINGO while the unit-detail panel still reads NOMINAL. The disagreement is on *state*, not just a number.
 
@@ -127,7 +117,6 @@ Note the ordering: once Decision 1 holds, accumulator and closed form agree by c
 ### Negative
 
 - Fuel remains scenario-uniform: every unit in a scenario burns at the same rate, which is unrealistic and will need Decision 3 revisited before fuel becomes a tactical lever
-- The Decision 1 fix is blocked behind the ZERO-hotpath gate, so the live defect persists until that is scheduled
 - Decision 4 is stated as a principle; the actual de-duplication is not yet implemented
 
 ## Validation Criteria
@@ -136,9 +125,9 @@ Note the ordering: once Decision 1 holds, accumulator and closed form agree by c
 - [x] Band thresholds are data-driven, not hardcoded — `ScenarioLogisticsSettings` (`jokerFuelFraction` 0.25, `bingoFuelFraction` 0.10)
 - [x] Model is opt-in per scenario — `UsesFuelBurnModel` at `:65`; absent `logistics` block ⇒ no fuel rows in the fingerprint
 - [x] Drain order is deterministic — `FuelTimelineTracker` iterates units in `TargetId` ordinal order
-- [ ] **OPEN (DRG-50):** `deltaSeconds` derived from real elapsed sim time; regression test driving the bridge at 1/60 cadence asserting fuel consumed tracks elapsed time, not call count
-- [ ] **OPEN:** single-source-of-truth de-duplication so `FuelStateProjection` no longer recomputes independently
-- [ ] **OPEN (TR-logistics-004):** editor/sim cross-verification tolerance test
+- [x] **DRG-50 contract:** `deltaSeconds` derived from real elapsed sim time on `main` `3fec2823` (`DelegationBridge` tracks prior `SimTime`). Amended 2026-12-24.
+- [ ] **OPEN:** single-source-of-truth de-duplication so `FuelStateProjection` no longer recomputes independently. ADR-037 (Proposed) names this projection test.
+- [ ] **OPEN (TR-logistics-004):** editor/sim cross-verification tolerance test. ADR-037 names this tolerance test.
 
 ## Migration Plan
 

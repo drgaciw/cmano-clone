@@ -117,7 +117,7 @@ Four scenarios enable sharing (`organicOnly: false`):
 - [x] Share lag derived from catalog link latency — `DatalinkShareLagResolver`, `BalticReplayHarnessDatalinkLagTests`
 - [x] Shared contacts reach the order log / contact-picture projection — `ContactPictureProjectionTests.Datalink_shared_contact_projects_for_peer_observer`
 - [x] Baltic production hash `17144800277401907079` unaffected — pinned scenarios leave `OrganicOnly = true`
-- [ ] **OPEN:** a regression test asserting the world hash is identical whether or not `datalinkMerger` fires. Today this holds by construction only; nothing fails if a future change folds shared transitions into the hash
+- [ ] **OPEN:** a regression test asserting the world hash is identical whether or not `datalinkMerger` fires. Today this holds by construction only; nothing fails if a future change folds shared transitions into the hash. **Amended 2026-12-24 (Stage 1B):** this test is a named required architecture check under ADR-037 (Proposed). Datalink work may merge on that proof once the test exists. This docs PR does not add the test.
 
 ## Migration Plan
 

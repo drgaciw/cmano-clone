@@ -145,7 +145,7 @@ IOrderSink.ApplyOrder(entityKey, order)  →  movement / weapons / EW systems
 | **Test baseline** | ≥4361 solution tests, 0 failures (DRG-724/725 baseline; prior ≥1638; monotonic — never regress). Single source: [`production/test-floor.json`](production/test-floor.json) |
 | **ReplayGolden** | 6/6 (Baltic v2 replay suite) |
 | **PlayModeSmokeHarness** | ≥20/20 (C2 proxy tests) |
-| **DelegationBridge.cs** | Zero-touch through Release v1 — no hotpath changes |
+| **DelegationBridge.cs** | Zero-touch hotpath — no hotpath changes. The stale "through Release v1" end-date is retired 2026-12-24; the invariant stays until an accepted ADR replaces it |
 | **CatalogWriteGate** | Extend-only (add new `Propose*` / `Approve*` overloads; never alter existing write paths) |
 | **No proprietary CMO `.db3`** | Never commit or mount Command: Modern Operations product `*.db3` files; feed catalog via markdown/fixtures/workbook/OSINT only ([dual-track doc](docs/engineering/dual-track-cmo-analysis-and-catalog.md), [ADR-013](docs/architecture/adr-013-cmo-scenario-import-policy.md)) |
 | **DelegationBridge hotpath** | ZERO — grep `DelegationBridge` in `src/` hotpath methods must stay 0 new |
@@ -480,4 +480,4 @@ No Docker compose or long-running servers. The "application" is in-process: `dot
 - Sprint stack worktrees use `.worktrees/` under the parent repo path (`/home/username01/cmano-clone/.worktrees/`).
 - Exclude from commits: `.cursor/hooks/`, `.pi/settings.json`, `.polly/` (local agent/tooling config).
 - Baltic v3 policies use contact-triggered dual-side ASuW/AAA (`mission.triggers`, `MissionContactTriggerRuntime`) with ROE escalation to Weapons Free on recon contact detection.
-- `DelegationBridge.cs` remains zero-touch through Release v1; Platform Editor UI/UX waves must not edit CatalogWriteGate write paths.
+- `DelegationBridge.cs` remains zero-touch on the hotpath (stale "through Release v1" end-date retired 2026-12-24); Platform Editor UI/UX waves must not edit CatalogWriteGate write paths.

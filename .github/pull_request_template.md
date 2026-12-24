@@ -13,7 +13,7 @@
 
 ## CI
 
-PRs must pass **Buildkite** (`buildkite/cmano-clone`). Graphite optimizer may skip redundant stack runs.
+Required checks today: **Build and test**, **tools/qa-gauntlet pytest**, and **Buildkite** (`buildkite/cmano-clone`). ADR-031 (Proposed) would retire Buildkite only after parity. Graphite optimizer may skip redundant stack runs.
 
 See [docs/engineering/buildkite-ci.md](../docs/engineering/buildkite-ci.md) and [ci-and-branch-protection.md](../docs/engineering/ci-and-branch-protection.md).
 

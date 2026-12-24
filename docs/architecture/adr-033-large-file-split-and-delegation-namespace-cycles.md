@@ -2,7 +2,9 @@
 
 ## Status
 
-**Proposed** — 2026-12-07. Analysis and plan only. This ADR proposes the S1–S8 partial-class split of `SimulationSession`. It does not authorize those source edits. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. It does not supersede the frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md). `DelegationBridge.Tick` and `CatalogWriteGate` writes stay out of this ADR's steps.
+**Proposed** — 2026-12-07. Analysis and plan only. This ADR proposes the S1–S8 partial-class split of `SimulationSession`. It does not authorize those source edits. It does not supersede the frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md). `DelegationBridge.Tick` and `CatalogWriteGate` writes stay out of this ADR's steps.
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Proposed single-batch owner approval for S1–S8, C6, and C7, behind a mechanical move-only check (ADR-037). Status stays **Proposed**. The batch text does not authorize source edits until drg accepts this ADR. **No relaxation of owner merge or CRITICAL gates takes effect until ADR-037's mechanical checks are live and required on GitHub.**
 
 ## Date
 
@@ -28,7 +30,7 @@ Owner / Technical Director (drg). Drafted for DRG-775 / P2-13. Relayed by Projec
 - 2026-12-07, 3:53 PM CT: "Have the P2-13 plan propose the SimulationSession partial-class split itself (S1–S8), each step still NEEDS_OWNER by PR."
 - Earlier on 2026-12-07: "Yes, make the C6/C7 DelegationOrchestrator steps NEEDS_OWNER."
 
-The 3:53 PM CT sentence is this ADR's decision: ADR-033 proposes S1–S8. Each of those steps is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. C6 and C7 stay **NEEDS_OWNER**.
+The 3:53 PM CT sentence is this ADR's original decision: ADR-033 proposes S1–S8. Historical rule: each of those steps was **NEEDS_OWNER** by PR number. **Amended 2026-12-24:** Stage 1B proposes one owner approval for the batch (S1–S8, C6, C7), each PR still required to pass the move-only check, characterization tests, unchanged replay hash, and no bridge diff. That batch rule is Proposed with this ADR and does not take effect until drg accepts it **and** ADR-037's checks are required.
 
 ## Summary
 
@@ -44,7 +46,7 @@ Sim outcomes, tick order (ADR-004), order-log row shape, and the Baltic producti
 |--------|------------------------------|-----------------|
 | ADR-031 | [adr-031-one-ci-system-github-actions-hosted.md](adr-031-one-ci-system-github-actions-hosted.md) | Unrelated. One CI system, **Proposed**, merged by PR #888 on 2026-11-20. This ADR does not depend on it. |
 | ADR-032 | [adr-032-headless-nunit-5-unity-bundled-nunit.md](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5. **Accepted** 2026-11-20. Unrelated to the session split. |
-| ADR-012 | [../adr/adr-0012-defer-toe-orbat-builder-requirement.md](../adr/adr-0012-defer-toe-orbat-builder-requirement.md) (outside docs/architecture) | Accepted 2026-06-20: defer formal requirements for a dedicated TO&E / ORBAT builder. Not reused. |
+| ADR-012 | [adr-012-defer-toe-orbat-builder-requirement.md](adr-012-defer-toe-orbat-builder-requirement.md) (relocated 2026-12-24; old `docs/adr/adr-0012-…` redirects) | Accepted 2026-06-20: defer formal requirements for a dedicated TO&E / ORBAT builder. Not reused. |
 | ADR-033 | this file | Proposes the S1–S8 `SimulationSession` partial-class split, and the Delegation namespace-cycle cuts. **Proposed**. |
 
 No partial-class split of `SimulationSession` is on `main`. This ADR is the proposal. A session file outside the set below is not a step.
@@ -83,7 +85,7 @@ Two kinds of debt are large enough to plan, and small enough to pay down without
 
 - Behavior-preserving. Same tick order, same log rows, same hash.
 - `SimulationSession` edits, `DelegationOrchestrator` edits in steps C6 and C7, `DelegationBridge` hot path, and `CatalogWriteGate` writes are owner-only. This ADR reads the bridge and the write gate and does not schedule edits to either.
-- **NEEDS_OWNER** on S1–S8 means no `SimulationSession` source change lands in any pull request until drg approves that step's PR by number. **NEEDS_OWNER** on C6 and C7 means drg names that PR before the edit starts. C1–C5 and S0 are not **NEEDS_OWNER**.
+- Historical: **NEEDS_OWNER** on S1–S8 meant drg approved that step's PR by number; C6 and C7 meant drg named that PR before the edit. **Proposed 2026-12-24:** one batch approval covers S1–S8, C6, and C7 after ADR-037's move-only check is required. Until then the historical per-PR rule stays in force. C1–C5 and S0 are not **NEEDS_OWNER**.
 - Cycle breaks must shrink SCCs. The gate fails if a new multi-node SCC appears. A subset of a baseline SCC passes.
 - Namespace moves stay in the existing Delegation assembly (ADR-001, ADR-030). No new assembly.
 - Public namespace changes are source-breaking for out-of-repo callers. They are allowed only for the types named in the decision, and only when in-repo call sites are updated in the same change.
@@ -93,7 +95,7 @@ Two kinds of debt are large enough to plan, and small enough to pay down without
 
 ### 1. This ADR proposes S1–S8: partial classes of the same type
 
-ADR-033 proposes the split. Steps S1–S8 are that proposal. Each is its own pull request, and each is **NEEDS_OWNER**. No `SimulationSession` source change lands in any pull request until drg approves that step's PR by number.
+ADR-033 proposes the split. Steps S1–S8 are that proposal. Each is its own pull request. **Proposed 2026-12-24:** one owner approval for the batch, provided each PR passes the ADR-037 move-only check, characterization tests, unchanged replay hash `17144800277401907079`, and an empty `DelegationBridge` diff. Until that batch rule is accepted and ADR-037 is required, no `SimulationSession` source change lands until drg approves that step's PR by number.
 
 For `SimulationSession`, keep one `sealed class`. Move methods and their private fields into partial files along the responsibility groups in the plan. The executing tick stays a straight-line script in `SimulationSession.cs`:
 
@@ -131,7 +133,7 @@ The only new session files this ADR allows are:
 
 A new collaborator type, an `IEngagementTickStep` list, a reorder of the script, or any other session file is outside this set. It is a hard no. It is not a step. It belongs in the Feature list if it would change behavior, or it waits until drg names a new type in a later ADR.
 
-Other large files (`Program.cs`, `ScenarioDocumentEditor`, `SqliteCatalogReader`, importers, `BalticReplayHarness`, `SwarmController`, the large projection files) are ranked in the plan and are not split under this ADR. `DelegationOrchestrator` is not split. C6 and C7 may change its usings and field types only, and both steps are **NEEDS_OWNER**.
+Other large files (`Program.cs`, `ScenarioDocumentEditor`, `SqliteCatalogReader`, importers, `BalticReplayHarness`, `SwarmController`, the large projection files) are ranked in the plan and are not split under this ADR. `Program.cs` and `ScenarioDocumentEditor` move to [ADR-035](adr-035-cli-command-registry-and-shared-file-splits.md) (Proposed). `DelegationOrchestrator` is not split. C6 and C7 may change its usings and field types only; they join the proposed batch approval under the same mechanical checks.
 
 ### 2. Break each Delegation cycle on its thin back-edge
 
@@ -184,7 +186,7 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 ### Negative
 
 - Several public types change namespace: `IHindsightOrderLogHook`, `CommsStateChangeRecord`, `CombatVfxProjection` (C4, `Projection` → `CombatEvents`), `WeaponRecommendation` (C5, `ThreatAssessment` → `WeaponAdvice`), `AutonomyGate`, `GateResult`, `PendingApprovalQueue`, `PendingApprovalEntry`, `OverrideService`, and the weapon-advice cluster. In-repo references move with them. Out-of-repo source that names the old namespace breaks.
-- Partial files still compile as one type. GitNexus blast radius of `SimulationSession` does not shrink until a later, owner-named extraction. This ADR does not claim a blast-radius reduction.
+- Partial files still compile as one type. GitNexus blast radius of `SimulationSession` does not shrink until a later, owner-named extraction. This ADR does not claim a blast-radius reduction. Partials do not lower impact ratings; ADR-034 (Proposed) is what would stop treating centrality as an automatic owner stop, and only after ADR-037 is required.
 - `DelegationOrchestrator.cs` (654 physical lines on this SHA) is edited in C6 and C7. That edit is **NEEDS_OWNER**.
 
 ### Risks
@@ -207,8 +209,8 @@ Refreshing `namespace-scc-baseline.json` so it matches the smaller graph is book
 - `ReplayGoldenSuiteTests` — 6/6. Hash `17144800277401907079`. No diff under `tests/regression/replay-golden-*`.
 - `NamespaceSccBaselineTests` green, with Delegation's multi-node SCC list equal to the post-step graph.
 - For SCC A/B/C implementation PRs: empty diff for `SimulationSession.cs` and `DelegationBridge.cs`.
-- For S1–S8: drg has approved that step's PR by number before any `SimulationSession` source change is in the pull request, the new file is one of the nine names above, and the tick script order is unchanged; before any change to `SimulationSession` or its public orchestration contract, the PR runs `gitnexus impact` (upstream) on `SimulationSession` and cites the result in the description (frozen-hub addendum [adr-simulation-session-frozen-hub-spirit1-2026-06-20.md](adr-simulation-session-frozen-hub-spirit1-2026-06-20.md) L16, L17, and L24: Decision items 1–2 and Operational).
-- For C6 and C7: drg has named that step.
+- For S1–S8: until the 2026-12-24 batch rule is accepted and ADR-037 is required, drg has approved that step's PR by number before any `SimulationSession` source change is in the pull request. After that, one batch approval plus the move-only check, characterization tests, unchanged hash, and empty bridge diff. The new file is one of the nine names above, and the tick script order is unchanged; before any change to `SimulationSession` or its public orchestration contract, the PR runs `gitnexus impact` (upstream) on `SimulationSession` and cites the result in the description (frozen-hub addendum).
+- For C6 and C7: until the batch rule is accepted, drg has named that step. After that, they join the same batch under the same mechanical checks.
 
 ## GDD Requirements Addressed
 
@@ -224,8 +226,8 @@ No GDD rule changes. Determinism and tick order stay with ADR-004. Comms transit
 See [p2-13-large-file-split-and-delegation-namespace-cycles.md](p2-13-large-file-split-and-delegation-namespace-cycles.md). Order:
 
 1. Test-only characterization for the session tick's observable outputs (S0). No production edit.
-2. Cycle breaks SCC A (C1–C3), then B (C4–C5), then C (C6–C7). Each is its own PR. C6 and C7 are **NEEDS_OWNER**. None edits the hub or the bridge.
-3. Session partials S1–S8, proposed by this ADR, each **NEEDS_OWNER**, each its own PR. No `SimulationSession` source change lands until drg approves that PR by number. S6–S8 wait until S0 is green.
+2. Cycle breaks SCC A (C1–C3), then B (C4–C5), then C (C6–C7). Each is its own PR. C6 and C7 stay owner-gated until the Proposed batch rule is accepted. None edits the hub or the bridge.
+3. Session partials S1–S8, proposed by this ADR, each its own PR. Until the batch rule is accepted and ADR-037 is required, no `SimulationSession` source change lands until drg approves that PR by number. S6–S8 wait until S0 is green.
 4. Collaborator extraction is not a step.
 
 ## Related Decisions
