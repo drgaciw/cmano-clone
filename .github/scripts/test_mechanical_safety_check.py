@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import mechanical_safety_check as safety
 
@@ -53,7 +55,11 @@ class MechanicalSafetyRepoTests(unittest.TestCase):
             SESSION,
             "class SimulationSession {\n  void Watch() {}\n  void Tick() {}\n}\n",
         )
-        _write(self.repo, WRITE_GATE, "class CatalogWriteGate {\n  void Propose() {}\n}\n")
+        _write(
+            self.repo,
+            WRITE_GATE,
+            "class CatalogWriteGate {\n  void Open() { _connection.Open(); }\n  void Schema() { EnsureSchema(); }\n}\n",
+        )
         _write(self.repo, EDITOR, "class ScenarioDocumentEditor {\n  void Save() {}\n}\n")
         _write(self.repo, GOLDEN, f"hash {HASH}\n")
         _write(self.repo, "README.md", "base\n")
@@ -155,6 +161,79 @@ class MechanicalSafetyRepoTests(unittest.TestCase):
     def test_missing_base_fails_closed(self) -> None:
         result = safety.evaluate_protected(self.repo, "deadbeef", "HEAD", owner_signoff=False)
         self.assertFalse(result.ok)
+
+    def test_in_file_statement_swap_is_not_move_only(self) -> None:
+        _write(
+            self.repo,
+            WRITE_GATE,
+            "class CatalogWriteGate {\n  void Schema() { EnsureSchema(); }\n  void Open() { _connection.Open(); }\n}\n",
+        )
+        head = self._commit("reorder")
+        self.assertFalse(safety.is_move_only(self.repo, self.base, head, [WRITE_GATE]))
+        result = safety.evaluate_protected(self.repo, self.base, head, owner_signoff=False)
+        self.assertFalse(result.ok)
+        self.assertIn("CatalogWriteGate", result.message)
+
+    def test_ordered_member_split_to_new_file_passes(self) -> None:
+        _write(
+            self.repo,
+            WRITE_GATE,
+            "class CatalogWriteGate {\n  void Schema() { EnsureSchema(); }\n}\n",
+        )
+        _write(
+            self.repo,
+            "src/ProjectAegis.Data/WriteGate/CatalogWriteGate.Open.cs",
+            "class CatalogWriteGate {\n  void Open() { _connection.Open(); }\n}\n",
+        )
+        head = self._commit("ordered-split")
+        changed = safety.changed_paths(self.repo, self.base, head)
+        self.assertTrue(safety.is_move_only(self.repo, self.base, head, changed))
+        result = safety.evaluate_protected(self.repo, self.base, head, owner_signoff=False)
+        self.assertTrue(result.ok, result.message)
+
+
+class OwnerSignoffContextTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        for key in (
+            "MECHANICAL_SAFETY_OWNER_SIGNOFF",
+            "GITHUB_EVENT_PATH",
+            "GITHUB_EVENT_NAME",
+            "GITHUB_TOKEN",
+            "GITHUB_REPOSITORY",
+            "BUILDKITE_PULL_REQUEST",
+            "BUILDKITE_REPO",
+        ):
+            os.environ.pop(key, None)
+
+    def test_buildkite_pr_reads_signoff_when_token_available(self) -> None:
+        os.environ["BUILDKITE_PULL_REQUEST"] = "948"
+        os.environ["BUILDKITE_REPO"] = "git@github.com:drgaciw/cmano-clone.git"
+        os.environ["GITHUB_TOKEN"] = "token"
+        with mock.patch.object(safety.gate.GitHubApi, "owner_signoff", return_value=True) as signoff:
+            self.assertTrue(safety.owner_signoff_from_env())
+            signoff.assert_called_once_with(948)
+
+    def test_github_push_to_main_does_not_require_pr_signoff(self) -> None:
+        os.environ["GITHUB_EVENT_NAME"] = "push"
+        self.assertFalse(safety.is_pr_context())
+        self.assertFalse(safety.owner_signoff_from_env())
+        self.assertFalse(safety.approval_checks_required())
+
+    def test_pr_without_owner_signoff_stays_fail_closed(self) -> None:
+        os.environ["GITHUB_EVENT_NAME"] = "pull_request"
+        os.environ["GITHUB_TOKEN"] = "token"
+        os.environ["GITHUB_REPOSITORY"] = "drgaciw/cmano-clone"
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as handle:
+            json.dump({"pull_request": {"number": 12}}, handle)
+            event_path = handle.name
+        os.environ["GITHUB_EVENT_PATH"] = event_path
+        try:
+            with mock.patch.object(safety.gate.GitHubApi, "owner_signoff", return_value=False):
+                self.assertTrue(safety.is_pr_context())
+                self.assertTrue(safety.approval_checks_required())
+                self.assertFalse(safety.owner_signoff_from_env())
+        finally:
+            os.unlink(event_path)
 
 
 class WorkflowContractTests(unittest.TestCase):

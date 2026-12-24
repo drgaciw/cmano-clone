@@ -92,6 +92,8 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 python3 -B "$repo_root/.github/scripts/mechanical_safety_check.py" hash --repo "$repo_root"
+# Approval-dependent hub checks run only on PRs. Push-to-main must not false-fail
+# after an owner merges a signed-off protected-file change.
 if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" || ( -n "${BUILDKITE_PULL_REQUEST:-}" && "${BUILDKITE_PULL_REQUEST:-}" != "false" ) ]]; then
   python3 -B "$repo_root/.github/scripts/mechanical_safety_check.py" all --repo "$repo_root"
 fi

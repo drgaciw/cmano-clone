@@ -12,7 +12,6 @@ import json
 import os
 import subprocess
 import sys
-from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -124,28 +123,75 @@ def _is_split_boilerplate(line: str) -> bool:
     )
 
 
-def _significant(counter: Counter[str]) -> Counter[str]:
-    kept: Counter[str] = Counter()
-    for line, count in counter.items():
-        if not _is_split_boilerplate(line):
-            kept[line] += count
-    return kept
+def _file_text(repo: Path, sha: str, path: str) -> str | None:
+    result = git(repo, "show", f"{sha}:{path}", check=False)
+    if result.returncode != 0:
+        return None
+    return result.stdout
 
 
-def _diff_line_bags(repo: Path, base: str, head: str, paths: Sequence[str]) -> tuple[Counter[str], Counter[str]]:
-    removed: Counter[str] = Counter()
-    added: Counter[str] = Counter()
-    if not paths:
-        return removed, added
-    result = git(repo, "diff", "-U0", "--no-color", f"{base}...{head}", "--", *paths)
-    for line in result.stdout.splitlines():
-        if line.startswith("+++ ") or line.startswith("--- ") or line.startswith("@@"):
-            continue
-        if line.startswith("+"):
-            added[line[1:]] += 1
-        elif line.startswith("-"):
-            removed[line[1:]] += 1
-    return removed, added
+def _significant_seq(text: str | None) -> list[str]:
+    if text is None:
+        return []
+    return [line for line in text.splitlines() if not _is_split_boilerplate(line)]
+
+
+def _is_subsequence(needle: Sequence[str], haystack: Sequence[str]) -> bool:
+    index = 0
+    for item in haystack:
+        if index < len(needle) and needle[index] == item:
+            index += 1
+    return index == len(needle)
+
+
+def _removed_runs(base_seq: Sequence[str], head_seq: Sequence[str]) -> list[list[str]] | None:
+    """Return contiguous removed runs if ``head_seq`` keeps remaining lines in order."""
+    if not _is_subsequence(head_seq, base_seq):
+        return None
+    runs: list[list[str]] = []
+    current: list[str] = []
+    head_index = 0
+    for line in base_seq:
+        if head_index < len(head_seq) and head_seq[head_index] == line:
+            if current:
+                runs.append(current)
+                current = []
+            head_index += 1
+        else:
+            current.append(line)
+    if current:
+        runs.append(current)
+    return runs
+
+
+def _contains_contiguous(haystack: Sequence[str], block: Sequence[str]) -> bool:
+    size = len(block)
+    if size == 0:
+        return True
+    for start in range(len(haystack) - size + 1):
+        if list(haystack[start : start + size]) == list(block):
+            return True
+    return False
+
+
+def _consume_ordered_runs(dest_seq: Sequence[str], runs: Sequence[Sequence[str]]) -> list[list[str]] | None:
+    """Consume destination lines as source-ordered contiguous moved blocks."""
+    remaining = [list(run) for run in runs]
+    cursor = 0
+    used: list[list[str]] = []
+    while cursor < len(dest_seq):
+        matched = False
+        for index, run in enumerate(remaining):
+            size = len(run)
+            if size and list(dest_seq[cursor : cursor + size]) == run:
+                used.append(run)
+                del remaining[index]
+                cursor += size
+                matched = True
+                break
+        if not matched:
+            return None
+    return used
 
 
 def _family_paths(changed: Iterable[str], statuses: Sequence[tuple[str, str, str | None]]) -> list[str]:
@@ -176,13 +222,52 @@ def is_move_only(repo: Path, base: str, head: str, changed: Sequence[str]) -> bo
         status.startswith("R") and status[1:] == "100" for status, _path, _previous in protected_statuses
     ):
         return True
-    family = _family_paths(changed, statuses)
-    if not family:
+    family = set(_family_paths(changed, statuses))
+    for _status, path, previous in statuses:
+        for candidate in (path, previous):
+            if candidate and is_protected(candidate) and not is_bridge(candidate) and not is_golden(candidate):
+                family.add(candidate)
+    family_paths = sorted(family)
+    if not family_paths:
         return False
-    removed, added = _diff_line_bags(repo, base, head, family)
-    removed_sig = _significant(removed)
-    added_sig = _significant(added)
-    return bool(removed_sig) and removed_sig == added_sig
+    base_sha = resolve_sha(repo, base)
+    head_sha = resolve_sha(repo, head)
+    if base_sha is None or head_sha is None:
+        return False
+
+    removed_runs: list[list[str]] = []
+    dest_sequences: list[list[str]] = []
+    base_lines: list[str] = []
+    head_lines: list[str] = []
+    for path in family_paths:
+        base_seq = _significant_seq(_file_text(repo, base_sha, path))
+        head_seq = _significant_seq(_file_text(repo, head_sha, path))
+        base_lines.extend(base_seq)
+        head_lines.extend(head_seq)
+        if base_seq:
+            runs = _removed_runs(base_seq, head_seq)
+            if runs is None:
+                return False
+            removed_runs.extend(runs)
+            leftover = [line for line in head_seq if line not in base_seq]
+            if leftover:
+                return False
+        elif head_seq:
+            dest_sequences.append(head_seq)
+    if sorted(base_lines) != sorted(head_lines):
+        return False
+    if not removed_runs:
+        return False
+    unused = [list(run) for run in removed_runs]
+    for dest in dest_sequences:
+        consumed = _consume_ordered_runs(dest, unused)
+        if consumed is None:
+            return False
+        for run in consumed:
+            unused.remove(run)
+            if not _contains_contiguous(dest, run):
+                return False
+    return not unused
 
 
 def evaluate_hash(repo: Path) -> CheckResult:
@@ -293,24 +378,70 @@ def resolve_range(repo: Path, base: str | None, head: str | None) -> tuple[str, 
     raise ValueError("no diff base could be resolved")
 
 
-def owner_signoff_from_env() -> bool:
-    flag = os.environ.get("MECHANICAL_SAFETY_OWNER_SIGNOFF", "").strip().lower()
-    if flag in {"1", "true", "yes"}:
-        return True
+def github_token() -> str:
+    return os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+
+
+def github_repository() -> str:
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if repo:
+        return repo
+    url = os.environ.get("BUILDKITE_REPO", "").strip()
+    if url.endswith(".git"):
+        url = url[: -len(".git")]
+    if "github.com:" in url:
+        return url.split("github.com:", 1)[1]
+    if "github.com/" in url:
+        return url.split("github.com/", 1)[1]
+    return ""
+
+
+def resolve_pr_number() -> int | None:
     event_path = os.environ.get("GITHUB_EVENT_PATH")
-    token = os.environ.get("GITHUB_TOKEN", "")
-    repo_name = os.environ.get("GITHUB_REPOSITORY", "")
-    if event_path and token and repo_name:
+    if event_path:
         try:
             with open(event_path, encoding="utf-8") as handle:
                 event = json.load(handle)
             pull = event.get("pull_request") if isinstance(event, dict) else None
             number = pull.get("number") if isinstance(pull, dict) else None
             if isinstance(number, int):
-                return gate.GitHubApi(repo_name, token).owner_signoff(number)
-        except (OSError, ValueError, gate.ApiError, gate.RateLimited):
-            return False
-    return False
+                return number
+        except (OSError, ValueError):
+            return None
+    for key in ("BUILDKITE_PULL_REQUEST", "GITHUB_PR_NUMBER", "PR_NUMBER"):
+        value = os.environ.get(key, "").strip()
+        if value.isdigit():
+            return int(value)
+    return None
+
+
+def is_pr_context() -> bool:
+    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        return True
+    pull = os.environ.get("BUILDKITE_PULL_REQUEST", "").strip()
+    return pull.isdigit()
+
+
+def approval_checks_required() -> bool:
+    """PR approval can be verified only in pull-request contexts."""
+    return is_pr_context()
+
+
+def owner_signoff_from_env() -> bool:
+    flag = os.environ.get("MECHANICAL_SAFETY_OWNER_SIGNOFF", "").strip().lower()
+    if flag in {"1", "true", "yes"}:
+        return True
+    if not approval_checks_required():
+        return False
+    number = resolve_pr_number()
+    token = github_token()
+    repo_name = github_repository()
+    if number is None or not token or not repo_name:
+        return False
+    try:
+        return gate.GitHubApi(repo_name, token).owner_signoff(number)
+    except (OSError, ValueError, gate.ApiError, gate.RateLimited):
+        return False
 
 
 def emit(result: CheckResult, title: str) -> int:
@@ -342,7 +473,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = ("protected", "bridge", "hash") if args.command == "all" else (args.command,)
     status = 0
     for command in commands:
-        if command == "protected":
+        if command in {"protected", "bridge"} and not approval_checks_required():
+            result = CheckResult(
+                True,
+                f"{command} check skipped outside a pull-request context; "
+                "approval-dependent hub checks run on PRs only.",
+            )
+            title = "Protected files and move-only" if command == "protected" else "DelegationBridge hotpath"
+        elif command == "protected":
             result = evaluate_protected(repo, base, head, signoff)
             title = "Protected files and move-only"
         elif command == "bridge":
