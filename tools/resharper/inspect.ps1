@@ -47,8 +47,8 @@ try {
         throw "The regression gate requires WARNING severity so findings cannot be hidden."
     }
     $sdkVersion = (& $DotnetPath --version | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $sdkVersion -ne "11.0.100") {
-        throw "Inspection requires SDK 11.0.100; selected '$sdkVersion'. Pass -DotnetPath to an isolated 11.0.100 installation."
+    if ($LASTEXITCODE -ne 0 -or $sdkVersion -ne "11.0.101") {
+        throw "Inspection requires SDK 11.0.101; selected '$sdkVersion'. Pass -DotnetPath to an isolated 11.0.101 installation."
     }
     $toolVersion = (& $inspectCode @toolPrefix --version | Out-String).Trim()
     # NuGet package 2026.3.0 banners as "2026.3" (no patch) or "2026.3.0"; reject 2026.3.x≠0.
@@ -63,7 +63,7 @@ try {
     $arguments = @(
         $solution, "--output=$temporaryReport", "--format=Sarif", "--severity=$Severity",
         "--swea", "--disable-settings-layers=GlobalAll;GlobalPerProduct;SolutionPersonal;ProjectPersonal",
-        "--dotnetcore=$dotnetExe", "--dotnetcoresdk=11.0.100",
+        "--dotnetcore=$dotnetExe", "--dotnetcoresdk=11.0.101",
         "--caches-home=$(Join-Path $repoRoot 'artifacts/resharper/cache')", "--no-build", "--no-updates"
     )
     & $inspectCode @toolPrefix @arguments
