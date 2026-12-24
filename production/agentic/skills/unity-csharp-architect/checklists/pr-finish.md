@@ -14,6 +14,16 @@
 
 ---
 
+## 0. Pre-flight PR metadata
+
+Before opening or updating the PR, run:
+
+```bash
+python3 -B .github/scripts/pr_agent_gate.py preflight
+```
+
+The check fails closed unless the PR title or body contains a `DRG-` id, the `Surface:` line lists exact non-wildcard file paths that match the changed files, and the body has a `## Verification` or `## Definition of Done` checklist.
+
 ## 1. When to run
 
 Run **every** item that applies to the diff before:

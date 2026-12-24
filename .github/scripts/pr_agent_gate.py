@@ -38,6 +38,12 @@ SURFACE_LINE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 TEMPLATE = ".github/pull_request_template.md"
+WILDCARD_SURFACE = re.compile(r"[*?\[]")
+DOD_HEADING = re.compile(
+    r"^##\s+(Definition of Done|DoD|Verification)\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+CHECKLIST_ITEM = re.compile(r"^\s*[-*]\s+\[[ xX]\]", re.MULTILINE)
 API_VERSION = "2022-11-28"
 USER_AGENT = "pr-agent-gate"
 # One retry sleeps at most this long, so a rate-limit wait stays under two minutes.
@@ -119,6 +125,32 @@ def parse_surface(body: str | None) -> list[str] | None:
     if match is None:
         return None
     return _split_surface(match.group(1))
+
+
+def is_wildcard_surface_entry(token: str) -> bool:
+    """Return whether a Surface token is a glob rather than an exact file path."""
+    text = token.strip().replace("\\", "/")
+    if not text:
+        return False
+    if text.endswith("/"):
+        return True
+    return WILDCARD_SURFACE.search(text) is not None
+
+
+def wildcard_surface_entries(tokens: Sequence[str] | None) -> list[str]:
+    """Return declared Surface entries that use wildcards or directory globs."""
+    if not tokens:
+        return []
+    return [token for token in tokens if is_wildcard_surface_entry(token)]
+
+
+def _wildcard_surface_message(entries: Sequence[str]) -> str:
+    listed = ", ".join(f"`{entry}`" for entry in entries)
+    return (
+        "Surface check failed: wildcard Surface entries are banned: "
+        f"{listed}. Declare exact file paths instead of globs such as "
+        "`*`, `?`, `[...]`, `**`, or a trailing `/`."
+    )
 
 
 def paths_overlap(left: str, right: str) -> bool:
@@ -252,6 +284,36 @@ def build_files_url(repo: str, number: int, api_base: str = "https://api.github.
     return f"{api_base.rstrip('/')}/repos/{repo}/pulls/{number}/files?per_page=100"
 
 
+def build_compare_url(
+    repo: str,
+    base_sha: str,
+    head_sha: str,
+    api_base: str = "https://api.github.com",
+) -> str:
+    """Return the compare URL for one pull request's own base and head SHAs."""
+    return f"{api_base.rstrip('/')}/repos/{repo}/compare/{base_sha}...{head_sha}"
+
+
+def files_against_own_base(
+    *,
+    base_ref: str,
+    base_sha: str,
+    head_sha: str,
+    compare_files: Callable[[str, str], Sequence[str]],
+    fallback_files: Callable[[], Sequence[str]],
+) -> list[str]:
+    """Return files changed against this PR's own base SHA.
+
+    Stacked PRs whose ``base.ref`` is not ``main`` never fall back to a main
+    comparison. A missing stacked base SHA fails closed with an empty list.
+    """
+    if base_sha and head_sha:
+        return list(compare_files(base_sha, head_sha))
+    if base_ref and base_ref != "main":
+        return []
+    return list(fallback_files())
+
+
 def build_events_url(repo: str, number: int, api_base: str = "https://api.github.com") -> str:
     """Return the first page of issue events for one pull request."""
     return f"{api_base.rstrip('/')}/repos/{repo}/issues/{number}/events?per_page=100"
@@ -319,9 +381,41 @@ class GitHubApi:
                     "draft": bool(row.get("draft")),
                     "head_ref": head.get("ref") if isinstance(head.get("ref"), str) else "",
                     "base_ref": base.get("ref") if isinstance(base.get("ref"), str) else "",
+                    "head_sha": head.get("sha") if isinstance(head.get("sha"), str) else "",
+                    "base_sha": base.get("sha") if isinstance(base.get("sha"), str) else "",
                 }
             )
         return pulls
+
+    def compare_files(self, base_sha: str, head_sha: str) -> list[str]:
+        """Return files changed between this PR's own base SHA and head SHA."""
+        url = build_compare_url(self.repo, base_sha, head_sha, self.api_base)
+        status, headers, body = self._fetch(url)
+        lowered = {str(key).lower(): str(value) for key, value in headers.items()}
+        if is_rate_limited(status, lowered, body):
+            time.sleep(rate_limit_delay_seconds(lowered, time.time()))
+            status, headers, body = self._fetch(url)
+            lowered = {str(key).lower(): str(value) for key, value in headers.items()}
+            if is_rate_limited(status, lowered, body):
+                raise RateLimited((body or f"HTTP {status}")[:300])
+        if status < 200 or status >= 300:
+            raise ApiError(status, (body or "")[:500])
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError as exc:
+            raise ApiError(status, f"invalid JSON: {exc}") from exc
+        rows = payload.get("files") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            raise ApiError(status, "expected compare files")
+        names: list[str] = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            for key in ("filename", "previous_filename"):
+                value = row.get(key)
+                if isinstance(value, str) and value and value not in names:
+                    names.append(value)
+        return names
 
     def list_files(self, number: int) -> list[str]:
         rows = request_json_pages(self._fetch, build_files_url(self.repo, number, self.api_base))
@@ -399,6 +493,9 @@ def evaluate_surface(
     declared = parse_surface(body)
     if not declared:
         return CheckResult(ok=False, message=_missing_surface_message())
+    wildcards = wildcard_surface_entries(declared)
+    if wildcards:
+        return CheckResult(ok=False, message=_wildcard_surface_message(wildcards))
 
     hard_hits = _hard_no_hits([*declared, *files])
     if hard_hits and owner_signoff is not None:
@@ -492,6 +589,8 @@ def load_pull_request(env: Mapping[str, str]) -> dict[str, object]:
                 "number": pull.get("number") if isinstance(pull.get("number"), int) else None,
                 "base_ref": base.get("ref") if isinstance(base.get("ref"), str) else "",
                 "head_ref": head.get("ref") if isinstance(head.get("ref"), str) else "",
+                "base_sha": base.get("sha") if isinstance(base.get("sha"), str) else "",
+                "head_sha": head.get("sha") if isinstance(head.get("sha"), str) else "",
             }
     number_text = env.get("PR_NUMBER", "")
     number = int(number_text) if number_text.isdigit() else None
@@ -503,7 +602,58 @@ def load_pull_request(env: Mapping[str, str]) -> dict[str, object]:
         "number": number,
         "base_ref": env.get("PR_BASE", ""),
         "head_ref": env.get("PR_HEAD", ""),
+        "base_sha": env.get("PR_BASE_SHA", ""),
+        "head_sha": env.get("PR_HEAD_SHA", ""),
     }
+
+
+def has_dod_checklist(body: str | None) -> bool:
+    """Return whether the body has a DoD/Verification section and a checklist item."""
+    if not body:
+        return False
+    return DOD_HEADING.search(body) is not None and CHECKLIST_ITEM.search(body) is not None
+
+
+def evaluate_preflight(
+    *,
+    title: str | None,
+    body: str | None,
+    files: Sequence[str],
+    author: str | None,
+) -> CheckResult:
+    """Validate DRG id, exact Surface paths, and a DoD/verification checklist."""
+    if is_skipped_author(author):
+        return CheckResult(
+            ok=True,
+            skipped=True,
+            message=f"Skipped preflight check for Renovate or Dependabot author `{author}`.",
+        )
+    errors: list[str] = []
+    if not has_drg_id(title, None, body):
+        errors.append("DRG- issue ID is missing from the PR title and body.")
+    declared = parse_surface(body)
+    if not declared:
+        errors.append("Surface: line is missing or blank. Declare exact file paths.")
+    else:
+        wildcards = wildcard_surface_entries(declared)
+        if wildcards:
+            errors.append(_wildcard_surface_message(wildcards))
+        declared_set = {path.replace("\\", "/") for path in declared}
+        changed_set = {path.replace("\\", "/") for path in files}
+        missing = sorted(changed_set - declared_set)
+        extra = sorted(declared_set - changed_set)
+        if missing:
+            errors.append("Surface: is missing changed files: " + ", ".join(f"`{path}`" for path in missing))
+        if extra:
+            errors.append("Surface: lists paths that are not in the changed files: " + ", ".join(f"`{path}`" for path in extra))
+    if not has_dod_checklist(body):
+        errors.append(
+            "DoD / verification checklist section is missing. Add `## Verification` or "
+            "`## Definition of Done` with at least one `- [ ]` or `- [x]` item."
+        )
+    if errors:
+        return CheckResult(ok=False, message="Preflight check failed.\n" + "\n".join(f"- {item}" for item in errors))
+    return CheckResult(ok=True, message="Preflight check passed.")
 
 
 def emit(result: CheckResult, step_name: str) -> int:
@@ -525,8 +675,8 @@ def emit(result: CheckResult, step_name: str) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the ``drg-id`` or ``surface`` command."""
     args = list(sys.argv if argv is None else argv)
-    if len(args) != 2 or args[1] not in {"drg-id", "surface"}:
-        print("usage: pr_agent_gate.py drg-id|surface", file=sys.stderr)
+    if len(args) != 2 or args[1] not in {"drg-id", "surface", "preflight"}:
+        print("usage: pr_agent_gate.py drg-id|surface|preflight", file=sys.stderr)
         return 2
     pull = load_pull_request(os.environ)
     if args[1] == "drg-id":
@@ -539,21 +689,51 @@ def main(argv: Sequence[str] | None = None) -> int:
         return emit(result, "DRG-id")
     number = pull["number"]
     if not isinstance(number, int):
-        return emit(CheckResult(ok=False, message="Duplicate Surface check failed: pull request number is missing."), "Duplicate Surface")
+        label = "Preflight" if args[1] == "preflight" else "Duplicate Surface"
+        return emit(CheckResult(ok=False, message=f"{label} check failed: pull request number is missing."), label)
     api = GitHubApi(
         os.environ.get("GITHUB_REPOSITORY", ""),
         os.environ.get("GITHUB_TOKEN", ""),
         api_base=os.environ.get("GITHUB_API_URL", "https://api.github.com"),
     )
     try:
-        files = api.list_files(number)
+        base_ref = str(pull.get("base_ref") or "")
+        base_sha = str(pull.get("base_sha") or "")
+        head_sha = str(pull.get("head_sha") or "")
+        if base_ref and base_ref != "main" and (not base_sha or not head_sha):
+            label = "Preflight" if args[1] == "preflight" else "Duplicate Surface"
+            return emit(
+                CheckResult(
+                    ok=False,
+                    message=(
+                        f"{label} check failed: stacked pull request is missing its own base SHA; "
+                        "refusing to compare against main."
+                    ),
+                ),
+                label,
+            )
+        files = files_against_own_base(
+            base_ref=base_ref,
+            base_sha=base_sha,
+            head_sha=head_sha,
+            compare_files=api.compare_files,
+            fallback_files=lambda: api.list_files(number),
+        )
+        if args[1] == "preflight":
+            result = evaluate_preflight(
+                title=str(pull["title"]),
+                body=str(pull["body"]),
+                files=files,
+                author=str(pull["author"]),
+            )
+            return emit(result, "Preflight")
         result = evaluate_surface(
             number=number,
             body=str(pull["body"]),
             author=str(pull["author"]),
             files=files,
             list_open_pulls=api.list_open_pulls,
-            list_files=api.list_files,
+            list_files=lambda other: _files_for_open_pull(api, other),
             owner_signoff=lambda: api.owner_signoff(number),
             base_ref=str(pull.get("base_ref") or ""),
             head_ref=str(pull.get("head_ref") or pull.get("branch") or ""),
@@ -563,6 +743,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ApiError as exc:
         result = _api_error_result(exc)
     return emit(result, "Duplicate Surface")
+
+
+def _files_for_open_pull(api: GitHubApi, number: int) -> list[str]:
+    """List another open PR's files against that PR's own base SHA."""
+    for pull in api.list_open_pulls():
+        if pull.get("number") != number:
+            continue
+        return files_against_own_base(
+            base_ref=str(pull.get("base_ref") or ""),
+            base_sha=str(pull.get("base_sha") or ""),
+            head_sha=str(pull.get("head_sha") or ""),
+            compare_files=api.compare_files,
+            fallback_files=lambda: api.list_files(number),
+        )
+    return api.list_files(number)
 
 
 def stack_related_numbers(

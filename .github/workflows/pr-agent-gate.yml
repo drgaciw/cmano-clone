@@ -31,6 +31,8 @@ jobs:
             command: drg-id
           - name: Duplicate Surface
             command: surface
+          - name: Preflight
+            command: preflight
     steps:
       - name: ${{ matrix.name }}
         env:
