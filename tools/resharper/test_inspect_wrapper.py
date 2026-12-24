@@ -28,7 +28,8 @@ class InspectWrapperTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             dotnet = root/'dotnet.ps1'
-            dotnet.write_text("if ($args -contains '--version') { '11.0.101' }; exit 0\n")
+            sdk = json.loads((wrapper.parents[2] / 'global.json').read_text(encoding='utf-8'))['sdk']['version']
+            dotnet.write_text(f"if ($args -contains '--version') {{ '{sdk}' }}; exit 0\n")
             analyzer = root/'inspectcode.ps1'
             # Real jb --version for NuGet 2026.3.0 banners "2026.3" (no .0 patch).
             analyzer.write_text("""if ($args -contains '--version') { 'JetBrains Inspect Code 2026.3 Running on x64 OS Version: 2026.3'; exit 0 }
