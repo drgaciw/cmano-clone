@@ -33,7 +33,7 @@ dotnet restore ProjectAegis.sln
 
 # Catalog policy gate: no tracked *.db3 + CmoMarkdown import tests (bash parity with scripts/verify-catalog-import.ps1)
 echo "=== verify-catalog-import ==="
-tracked_db3="$(git ls-files '*.db3' || true)"
+tracked_db3="$(git ls-files '*.db3')"
 if [[ -n "$tracked_db3" ]]; then
   echo "FAIL: tracked *.db3 files (CMO game DB policy violation):"
   echo "$tracked_db3" | sed 's/^/  /'
@@ -81,12 +81,21 @@ dotnet test \
   -c Release --no-build -v minimal \
   --filter 'FullyQualifiedName~PlayModeSmokeHarnessTests'
 
-# S67 hash check + bridge check (verification-before)
-echo "=== verification-before hash + bridge (release-train-scope-boundary-2026-06-24.md) ==="
-grep -r "17144800277401907079" --include="*.md" --include="*.txt" tests/ production/ .buildkite/ tools/ | head -3 || true
-BRIDGE_REFS=$(grep -r "class DelegationBridge\|DelegationBridge" --include="*.cs" src/ | wc -l || echo "?")
-echo "DelegationBridge src refs: $BRIDGE_REFS (ZERO behavior change invariant per boundary)"
-echo "CITE: release-train-scope-boundary-2026-06-24.md (hash immutable, ZERO DelegationBridge, full gates)"
+# Fail-closed hash + DelegationBridge / protected-hub guards (ADR-037).
+echo "=== verification-before hash + bridge (ADR-037 fail-closed) ==="
+if ! grep -R --include='*.txt' -F -q '17144800277401907079' tests/regression; then
+  echo "FAIL: pinned Baltic hash 17144800277401907079 missing from tests/regression"
+  exit 1
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "FAIL: python3 is required for ADR-037 mechanical safety checks"
+  exit 1
+fi
+python3 -B "$repo_root/.github/scripts/mechanical_safety_check.py" hash --repo "$repo_root"
+if [[ "${GITHUB_EVENT_NAME:-}" == "pull_request" || ( -n "${BUILDKITE_PULL_REQUEST:-}" && "${BUILDKITE_PULL_REQUEST:-}" != "false" ) ]]; then
+  python3 -B "$repo_root/.github/scripts/mechanical_safety_check.py" all --repo "$repo_root"
+fi
+echo "CITE: ADR-037 / release-train-scope-boundary-2026-06-24.md (hash immutable, ZERO DelegationBridge, full gates)"
 echo "=== verification-before END (S67 §7 gates + GitNexus pre required before PR) ==="
 
 echo "=== PASS ==="

@@ -29,6 +29,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           # actions/checkout does NOT fetch Git LFS objects by default — without this,
           # LFS-tracked files arrive as ~133-byte pointer stubs. assets/data/catalog/
           # aegis_public_corpus.db (~65 MB, LFS-tracked) then fails to open with
@@ -46,4 +47,7 @@ jobs:
       # gates. Verified locally 2026-07-26 on feat/s107-epic-a-panel-runtime-depth:
       # 1792 tests / 0 failures, ReplayGolden 6/6, PlayModeSmoke 21/21.
       - name: Run the blocking gate
+        env:
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: bash tools/buildkite/dotnet-ci.sh
