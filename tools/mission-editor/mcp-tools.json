@@ -899,6 +899,102 @@
       "returns": "JSON ok + deletedEventId + editVersion + fileHash"
     },
     {
+      "name": "event_validate",
+      "description": "Read-only event debugger / validation projection for one scenario event (AME-8.1).",
+      "command": "pwsh",
+      "args": [
+        "-File",
+        "tools/mission-editor/Invoke-MissionEditorMcp.ps1",
+        "-Command",
+        "event_validate",
+        "-ExtraArgs",
+        "--path",
+        "${scenarioPath}",
+        "--id",
+        "${eventId}"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenarioPath",
+          "eventId"
+        ],
+        "properties": {
+          "scenarioPath": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          }
+        }
+      },
+      "returns": "JSON event debugger projection (event_id, fired, unmet_conditions)"
+    },
+    {
+      "name": "scenario_load",
+      "description": "Load a canonical scenario document and return current Validation Engine findings (AME-8.1). Does not mutate the file.",
+      "command": "pwsh",
+      "args": [
+        "-File",
+        "tools/mission-editor/Invoke-MissionEditorMcp.ps1",
+        "-Command",
+        "scenario_load",
+        "-ExtraArgs",
+        "--path",
+        "${scenarioPath}"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenarioPath"
+        ],
+        "properties": {
+          "scenarioPath": {
+            "type": "string"
+          }
+        }
+      },
+      "returns": "JSON ok + path + editVersion + fileHash + validation report"
+    },
+    {
+      "name": "scenario_save",
+      "description": "Persist the canonical scenario document without bumping editVersion, then re-run validation (AME-8.1). Draft save stays allowed while findings exist.",
+      "command": "pwsh",
+      "args": [
+        "-File",
+        "tools/mission-editor/Invoke-MissionEditorMcp.ps1",
+        "-Command",
+        "scenario_save",
+        "-ExtraArgs",
+        "--path",
+        "${scenarioPath}",
+        "--out",
+        "${outPath}",
+        "--edit-version",
+        "${editVersion}"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenarioPath"
+        ],
+        "properties": {
+          "scenarioPath": {
+            "type": "string"
+          },
+          "outPath": {
+            "type": "string",
+            "description": "Optional destination path; defaults to scenarioPath"
+          },
+          "editVersion": {
+            "type": "integer",
+            "description": "Optional optimistic concurrency token"
+          }
+        }
+      },
+      "returns": "JSON ok + path + editVersion + fileHash + validation report"
+    },
+    {
       "name": "mission_list",
       "description": "Read-only Mission Board list with optional type/side/status filters (ME-W1 / AME-3.4).",
       "command": "pwsh",
