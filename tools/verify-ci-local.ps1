@@ -24,6 +24,8 @@ try {
         src/ProjectAegis.Delegation.UnityAdapter.Tests/ProjectAegis.Delegation.UnityAdapter.Tests.csproj `
         -c Release --no-build -v minimal `
         --filter FullyQualifiedName~PlayModeSmokeHarnessTests
+    python3 -B (Join-Path $repoRoot '.github/scripts/mechanical_safety_check.py') hash --repo $repoRoot
+    if ($LASTEXITCODE -ne 0) { throw 'ADR-037 hash check failed closed.' }
     Write-Host '=== PASS ==='
 }
 finally {

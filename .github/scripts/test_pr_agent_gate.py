@@ -118,6 +118,32 @@ class SurfaceParseTests(unittest.TestCase):
         self.assertIn(TEMPLATE, result.message)
         self.assertIn("Surface:", result.message)
 
+    def test_wildcard_surface_entries_fail_closed(self) -> None:
+        for entry in ("Cli.Tests/*", "*", "src/Foo?.cs", "src/[A-Z]at.cs", "src/**/*.cs", "src/Foo/"):
+            result = gate.evaluate_surface(
+                number=70,
+                body=f"Closes DRG-70\nSurface: {entry}\n",
+                author="someone",
+                files=["src/Foo.cs"],
+                list_open_pulls=lambda: [],
+                list_files=lambda _number: [],
+            )
+            self.assertFalse(result.ok, entry)
+            self.assertIn(entry, result.message)
+            self.assertIn("exact file paths", result.message.lower())
+
+    def test_exact_file_path_surface_is_accepted(self) -> None:
+        result = gate.evaluate_surface(
+            number=71,
+            body="Closes DRG-71\nSurface: src/Foo.cs, src/Bar.cs\n",
+            author="someone",
+            files=["src/Foo.cs", "src/Bar.cs"],
+            list_open_pulls=lambda: [],
+            list_files=lambda _number: [],
+        )
+        self.assertTrue(result.ok, result.message)
+        self.assertEqual(gate.wildcard_surface_entries(["src/Foo.cs", "src/Bar.cs"]), [])
+
 
 class OwnerSignoffTests(unittest.TestCase):
     BODY = "Closes DRG-1\nSurface: " + HOST_CS + "\n"
@@ -202,7 +228,7 @@ class HardNoTests(unittest.TestCase):
         bridge = "src/ProjectAegis.Delegation.UnityAdapter/Bridge/DelegationBridge.cs"
         result = gate.evaluate_surface(
             number=3,
-            body="Closes DRG-3\nSurface: src/**/*.cs\n",
+            body=f"Closes DRG-3\nSurface: {bridge}\n",
             author="someone",
             files=["README.md"],
             list_open_pulls=lambda: [],
@@ -289,7 +315,7 @@ class DuplicateSurfaceTests(unittest.TestCase):
             {
                 "number": 42,
                 "title": "Other agent",
-                "body": "Closes DRG-42\nSurface: .github/scripts/*.py, src/Unique.cs\n",
+                "body": "Closes DRG-42\nSurface: .github/scripts/pr_agent_gate.py, src/Unique.cs\n",
                 "draft": True,
             },
         ]
@@ -301,7 +327,7 @@ class DuplicateSurfaceTests(unittest.TestCase):
 
         result = gate.evaluate_surface(
             number=6,
-            body="Closes DRG-776\nSurface: .github/scripts/*.py\n",
+            body="Closes DRG-776\nSurface: .github/scripts/pr_agent_gate.py\n",
             author="someone",
             files=["src/Shared.cs", ".github/workflows/pr-agent-gate.yml"],
             list_open_pulls=lambda: others,
@@ -309,14 +335,14 @@ class DuplicateSurfaceTests(unittest.TestCase):
         )
         self.assertFalse(result.ok)
         self.assertIn("#42", result.message)
-        self.assertIn(".github/scripts/*.py", result.message)
+        self.assertIn(".github/scripts/pr_agent_gate.py", result.message)
         self.assertIn("src/Shared.cs", result.message)
         self.assertNotIn("#6", result.message)
 
-    def test_surface_glob_overlaps_another_prs_changed_file(self) -> None:
+    def test_surface_path_overlaps_another_prs_changed_file(self) -> None:
         result = gate.evaluate_surface(
             number=7,
-            body="Closes DRG-7\nSurface: src/ProjectAegis.Data/**\n",
+            body="Closes DRG-7\nSurface: src/ProjectAegis.Data/WriteGate/README.md\n",
             author="someone",
             files=["README.md"],
             list_open_pulls=lambda: [
@@ -342,6 +368,120 @@ class DuplicateSurfaceTests(unittest.TestCase):
             list_files=lambda _number: ["docs/b.md"],
         )
         self.assertTrue(result.ok, result.message)
+
+    def test_stacked_child_does_not_collide_with_parent_surface_or_files(self) -> None:
+        result = gate.evaluate_surface(
+            number=941,
+            body="Closes DRG-202\nSurface: src/ProjectAegis.Data/Evidence/EvidenceLedger.cs\n",
+            author="someone",
+            files=["src/ProjectAegis.Data/Evidence/EvidenceLedger.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 940,
+                    "title": "parent",
+                    "body": "Closes DRG-201\nSurface: src/ProjectAegis.Data/Evidence/EvidenceLedger.cs\n",
+                    "head_ref": "drgamtd/drg-201-introduce-typed-mission-thread-evidence-and",
+                    "base_ref": "main",
+                }
+            ],
+            list_files=lambda _number: ["src/ProjectAegis.Data/Evidence/EvidenceLedger.cs"],
+            base_ref="drgamtd/drg-201-introduce-typed-mission-thread-evidence-and",
+            head_ref="drgamtd/drg-202-implement-three-layer-combat-oracle",
+        )
+        self.assertTrue(result.ok, result.message)
+
+    def test_stacked_pr_compares_against_its_own_base_sha_not_main(self) -> None:
+        parent_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        main_sha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        head_sha = "cccccccccccccccccccccccccccccccccccccccc"
+        seen: list[tuple[str, str]] = []
+
+        def compare_files(base_sha: str, compare_head: str) -> list[str]:
+            seen.append((base_sha, compare_head))
+            if base_sha == main_sha:
+                return ["src/ParentOnly.cs", "src/ChildOnly.cs"]
+            return ["src/ChildOnly.cs"]
+
+        files = gate.files_against_own_base(
+            base_ref="stack-parent",
+            base_sha=parent_sha,
+            head_sha=head_sha,
+            compare_files=compare_files,
+            fallback_files=lambda: ["src/ParentOnly.cs", "src/ChildOnly.cs"],
+        )
+        self.assertEqual(files, ["src/ChildOnly.cs"])
+        self.assertEqual(seen, [(parent_sha, head_sha)])
+        self.assertNotIn(main_sha, [pair[0] for pair in seen])
+
+        missing = gate.files_against_own_base(
+            base_ref="stack-parent",
+            base_sha="",
+            head_sha=head_sha,
+            compare_files=compare_files,
+            fallback_files=lambda: ["should-not-use-main"],
+        )
+        self.assertEqual(missing, [])
+
+    def test_stacked_parent_does_not_collide_with_child(self) -> None:
+        result = gate.evaluate_surface(
+            number=940,
+            body="Closes DRG-201\nSurface: src/Shared.cs\n",
+            author="someone",
+            files=["src/Shared.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 941,
+                    "title": "child",
+                    "body": "Closes DRG-202\nSurface: src/Shared.cs\n",
+                    "head_ref": "stack-child",
+                    "base_ref": "stack-parent",
+                }
+            ],
+            list_files=lambda _number: ["src/Shared.cs"],
+            base_ref="main",
+            head_ref="stack-parent",
+        )
+        self.assertTrue(result.ok, result.message)
+
+    def test_unrelated_pr_still_collides_when_stack_refs_are_present(self) -> None:
+        result = gate.evaluate_surface(
+            number=941,
+            body="Closes DRG-202\nSurface: src/Shared.cs\n",
+            author="someone",
+            files=["src/Shared.cs"],
+            list_open_pulls=lambda: [
+                {
+                    "number": 940,
+                    "title": "parent",
+                    "body": "Surface: src/ParentOnly.cs\n",
+                    "head_ref": "stack-parent",
+                    "base_ref": "main",
+                },
+                {
+                    "number": 950,
+                    "title": "foreign",
+                    "body": "Surface: src/Shared.cs\n",
+                    "head_ref": "other-feature",
+                    "base_ref": "main",
+                },
+            ],
+            list_files=lambda number: ["src/Shared.cs"] if number == 950 else ["src/ParentOnly.cs"],
+            base_ref="stack-parent",
+            head_ref="stack-child",
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("#950", result.message)
+        self.assertNotIn("#940", result.message)
+
+    def test_stack_related_walks_ancestors_and_descendants(self) -> None:
+        pulls = [
+            {"number": 1, "head_ref": "a", "base_ref": "main"},
+            {"number": 2, "head_ref": "b", "base_ref": "a"},
+            {"number": 3, "head_ref": "c", "base_ref": "b"},
+            {"number": 9, "head_ref": "other", "base_ref": "main"},
+        ]
+        related = gate.stack_related_numbers(2, "a", "b", pulls)
+        self.assertEqual(related, {1, 3})
 
 
 class GitHubApiTests(unittest.TestCase):
@@ -567,6 +707,55 @@ class GitHubApiTests(unittest.TestCase):
         self.assertNotIn("secret-token", request.get_header("User-agent"))
 
 
+class PreflightTests(unittest.TestCase):
+    PASSING_BODY = (
+        "Closes DRG-769\n"
+        "Surface: src/Foo.cs\n\n"
+        "## Verification\n\n"
+        "- [x] unit tests pass\n"
+    )
+
+    def test_preflight_passes_with_drg_exact_surface_and_checklist(self) -> None:
+        result = gate.evaluate_preflight(
+            title="ci: gate (DRG-769)",
+            body=self.PASSING_BODY,
+            files=["src/Foo.cs"],
+            author="someone",
+        )
+        self.assertTrue(result.ok, result.message)
+
+    def test_preflight_fails_without_drg_id_in_title_or_body(self) -> None:
+        result = gate.evaluate_preflight(
+            title="ci: gate",
+            body="Surface: src/Foo.cs\n\n## Verification\n\n- [x] unit tests pass\n",
+            files=["src/Foo.cs"],
+            author="someone",
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("DRG-", result.message)
+
+    def test_preflight_fails_on_wildcard_surface(self) -> None:
+        result = gate.evaluate_preflight(
+            title="ci: gate (DRG-769)",
+            body="Closes DRG-769\nSurface: src/*\n\n## Verification\n\n- [x] unit tests pass\n",
+            files=["src/Foo.cs"],
+            author="someone",
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("src/*", result.message)
+        self.assertIn("exact file paths", result.message.lower())
+
+    def test_preflight_fails_without_dod_checklist(self) -> None:
+        result = gate.evaluate_preflight(
+            title="ci: gate (DRG-769)",
+            body="Closes DRG-769\nSurface: src/Foo.cs\n",
+            files=["src/Foo.cs"],
+            author="someone",
+        )
+        self.assertFalse(result.ok)
+        self.assertIn("checklist", result.message.lower())
+
+
 class WorkflowContractTests(unittest.TestCase):
     def test_workflow_is_pull_request_only_and_unprivileged(self) -> None:
         workflow = REPO_ROOT / ".github" / "workflows" / "pr-agent-gate.yml"
@@ -585,6 +774,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("github.event.pull_request.number", text)
         self.assertIn("DRG-id", text)
         self.assertIn("Duplicate Surface", text)
+        self.assertIn("Preflight", text)
         self.assertIn(".github/scripts/pr_agent_gate.py", text)
         self.assertIn("fail-fast: false", text)
         self.assertIn("GATE_RUNTIME_SECONDS=", text)
