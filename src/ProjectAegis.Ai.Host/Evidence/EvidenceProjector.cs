@@ -209,6 +209,14 @@ public sealed class EvidenceProjector : IEvidenceProjector
     {
         return entry.Payload switch
         {
+            CommsStateChangeRecord change => (
+                change.NodeId,
+                change.NewState.ToString(),
+                Dict(
+                    ("unitId", change.NodeId),
+                    ("previousState", change.PreviousState.ToString()),
+                    ("newState", change.NewState.ToString()),
+                    ("reason", change.Reason))),
             ControllerChangeRecord c => (
                 c.TargetId.Value,
                 $"{c.PreviousKind}->{c.NewKind}",
