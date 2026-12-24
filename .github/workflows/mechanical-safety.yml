@@ -1,0 +1,73 @@
+# ADR-037 mechanical safety checks. Non-required until drg adds them to ruleset 17086544.
+# Fail-closed: protected hubs, ADR-033 move-only / pure-split, DelegationBridge.Tick.
+# Diffs against the pull-request base SHA so stacked PRs are not compared with main.
+name: mechanical-safety
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: mechanical-safety-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Mechanical safety unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Run mechanical safety unit tests
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_mechanical_safety_check.py' -v
+
+      - name: Run PR agent gate unit tests
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_pr_agent_gate.py' -v
+
+  protected:
+    name: Protected files and move-only
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Guard protected hubs and move-only splits
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+        run: python3 -B .github/scripts/mechanical_safety_check.py protected --base "${GITHUB_BASE_SHA}" --head HEAD
+
+  bridge:
+    name: DelegationBridge hotpath
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fail closed on DelegationBridge.cs diffs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+        run: python3 -B .github/scripts/mechanical_safety_check.py bridge --base "${GITHUB_BASE_SHA}" --head HEAD
+
+      - name: Fail closed if the pinned Baltic hash is missing
+        run: python3 -B .github/scripts/mechanical_safety_check.py hash

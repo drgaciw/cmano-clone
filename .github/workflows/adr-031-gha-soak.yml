@@ -1,0 +1,63 @@
+# ADR-031 GitHub Actions soak. Runs beside Buildkite; does not retire it.
+# Buildkite stays required (`buildkite/cmano-clone`) until the soak passes and
+# drg explicitly flips GitHub ruleset 17086544. These jobs are non-required.
+# Buildkite stays required during the soak.
+name: adr-031-gha-soak
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: adr-031-gha-soak-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: gitleaks soak
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Secret scan (parity with Buildkite gitleaks)
+        run: bash tools/buildkite/agent-gitleaks.sh
+
+  baltic-replay:
+    name: baltic-replay soak
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Baltic replay golden (parity with Buildkite)
+        run: bash tools/buildkite/baltic-replay.sh
+
+      - name: Upload replay TRX
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: baltic-replay-soak-${{ github.sha }}
+          path: test-results-replay/
+          if-no-files-found: warn
+          retention-days: 14
