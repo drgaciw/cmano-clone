@@ -253,9 +253,9 @@ static int RunScenarioExport(string[] args)
         // (parity with scenario_export_brief / scenario_simulate_sample).
         if (!pkg.Allowed)
         {
-            Console.Out.WriteLine(System.Text.Json.JsonSerializer.Serialize(
+            Console.Out.WriteLine(JsonSerializer.Serialize(
                 result,
-                new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }));
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
             return 1;
         }
 
@@ -1473,8 +1473,8 @@ static int RunScenarioLoad(string[] args)
         ["editVersion"] = document.Metadata.EditVersion,
         ["fileHash"] = editor.ComputeFileHash(),
         ["missionCount"] = document.Missions.Count,
-        ["eventCount"] = document.Events?.Count ?? 0,
-        ["sideCount"] = document.Sides?.Count ?? 0,
+        ["eventCount"] = document.Events is null ? 0 : document.Events.Count,
+        ["sideCount"] = document.Sides.Count,
     });
 }
 
@@ -1526,10 +1526,8 @@ static int RunScenarioSave(string[] args)
     }
 }
 
-/// <summary>
-/// AME-8.1: after a successful mutating authoring verb, re-run the Validation Engine
-/// and attach current findings without changing the mutation exit code (draft save stays allowed).
-/// </summary>
+// AME-8.1: after a successful mutating authoring verb, re-run the Validation Engine
+// and attach current findings without changing the mutation exit code (draft save stays allowed).
 static int RunAuthoringMutation(Func<int> run, string? scenarioPath)
 {
     var originalOut = Console.Out;
