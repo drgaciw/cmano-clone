@@ -1,12 +1,21 @@
 # Architecture docs
 
-Living architecture for Project Aegis. Start with [architecture.md](architecture.md) (assembly map + ADR index through ADR-033) and [architecture-traceability-index.md](architecture-traceability-index.md).
+Living architecture for Project Aegis. Start with [architecture.md](architecture.md) (assembly map + ADR index through ADR-040) and [architecture-traceability-index.md](architecture-traceability-index.md).
 
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-031](adr-031-one-ci-system-github-actions-hosted.md) | One CI system: GitHub Actions hosted; Buildkite retired after parity | **Proposed** |
 | [ADR-032](adr-032-headless-nunit-5-unity-bundled-nunit.md) | Headless tests on NUnit 5; Unity keeps bundled NUnit | **Accepted** |
 | [ADR-033](adr-033-large-file-split-and-delegation-namespace-cycles.md) | Large-file split and Delegation namespace cycles | **Proposed** |
+| [ADR-034](adr-034-diff-based-risk-tiered-change-authority.md) | Diff-based risk-tiered change authority | **Proposed** |
+| [ADR-035](adr-035-cli-command-registry-and-shared-file-splits.md) | CLI command registry and shared-file splits | **Proposed** |
+| [ADR-036](adr-036-commit-bound-evidence-and-batched-acceptance.md) | Commit-bound evidence and batched acceptance | **Proposed** |
+| [ADR-037](adr-037-architecture-fitness-checks-as-required-ci-gates.md) | Architecture fitness checks as required CI gates | **Proposed** |
+| [ADR-038](adr-038-forge-of-record-branch-lifetime-and-stack-rules.md) | Forge of record, branch lifetime, and stack rules | **Proposed** |
+| [ADR-039](adr-039-catalog-source-and-clean-room-policy.md) | Catalog source and clean-room policy (placeholder) | **Proposed — NEEDS_OWNER + legal counsel** |
+| [ADR-040](adr-040-decision-conflict-management-and-wave-parallelization.md) | Decision: conflict management and wave parallelization | **Proposed** |
+
+**Stage 1B (2026-12-24):** ADR-034–038 and ADR-040 are Proposed pending drg's review. ADR-039 is a legal placeholder only. No relaxation of owner merge or CRITICAL gates takes effect until ADR-037's mechanical checks are live and required on GitHub. Decision's role is ADR-040, not folded into ADR-034 or ADR-038.
 
 ## ADR status-change convention (DRG-771 / CMA-28)
 

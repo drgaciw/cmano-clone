@@ -1,6 +1,8 @@
-# ADR S41-03: Structural Debt Characterization — Decision (60%), Telemetry (67%), Osint (68%)
+# Debt note S41-03: Structural Debt Characterization — Decision (60%), Telemetry (67%), Osint (68%)
 
-**Status:** Accepted (read-only characterization; refactor deferred)  
+> **Relabeled 2026-12-24 (Stage 1B, docs-only).** This file is a **debt note**, not a numbered ADR. It is not ADR-034 or any other unused number. Status of the characterization stays Accepted as a historical record. Canonical index: `docs/architecture/architecture.md`.
+
+**Status:** Accepted debt note (read-only characterization; refactor deferred). Not a numbered ADR.  
 **Date:** 2026-06-20  
 **Sprint:** 41 (Horizon 3 per roadmap)  
 **Authors:** c-sharp-architect (lead), csharpexpert analysis  

@@ -5,7 +5,9 @@
 
 ## Context
 
-Doc 20 requires a WGS84 globe with thousands of symbols. Unity 6.3 LTS is pinned; sim positions will come from ECS/DOTS later. UI Toolkit panels (left drawer, message log, unit detail) already bind headless **projections** without owning game state.
+Doc 20 requires a WGS84 globe with thousands of symbols. Unity 6.3 LTS is pinned. Sim positions come from the managed headless sim (`ProjectAegis.Sim`); ADR-005 DOTS/ECS was superseded 2026-07-07. UI Toolkit panels (left drawer, message log, unit detail) already bind headless **projections** without owning game state.
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Removed the leftover ECS/DOTS assumption. Status stays **Accepted**.
 
 ## Decision
 

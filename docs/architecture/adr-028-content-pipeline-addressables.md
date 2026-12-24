@@ -1,6 +1,8 @@
 # ADR-028: H5 Content Pipeline: Addressables for Local, Presentation-Only Content
 
-> Prepared for [DRG-331](https://linear.app/drgamtd-workspace/issue/DRG-331/h5-draft-content-pipeline-addressables-adr). Owner answered all Open Questions on 2026-10-07 00:10 CT (see Owner Decisions). Lands as **Proposed**; the DRG-347 pilot stays held until this ADR merges.
+> Prepared for [DRG-331](https://linear.app/drgamtd-workspace/issue/DRG-331/h5-draft-content-pipeline-addressables-adr). Owner answered all Open Questions on 2026-10-07 00:10 CT (see Owner Decisions). Originally landed as **Proposed**; **Accepted 2026-10-15** (see Status).
+
+> **Amended 2026-12-24 (Stage 1B, docs-only).** Stale "lands as Proposed" sentences below are historical landing notes. Current Status is **Accepted**. Headless checks and batched Editor proof are separated under ADR-036 (Proposed).
 
 ## Status
 
@@ -12,11 +14,11 @@
 
 ## Last Verified
 
-2026-10-06. Checked against `main` `434b3cf6cf0dc64ef285d47e6f78857779369636` (#693, ADR-017 re-land). The inventory facts come from `1902dc12` and were re-checked on 2026-10-01 (`production/agentic/h5-content-inventory-review-2026-10-01.md`). No fresh `dotnet test`, Unity Editor run or Player build backs this draft.
+2026-12-24. Status is **Accepted** (2026-10-15). Current Editor pin is 6000.3.27f2 (`docs/engine-reference/unity/VERSION.md`). Historical inventory below still cites 6000.3.22f1 / 6000.3.14f1 as contemporaneous drift notes. Original check: `main` `434b3cf6cf0dc64ef285d47e6f78857779369636`.
 
 ## Decision Makers
 
-Owner / Technical Director (DRGAMTD), the only developer. **This ADR lands as Proposed** (Owner Decision 7). Merging this PR is the pilot unblock and closes the H5 entry gate for DRG-347. Moving the ADR to Accepted is a later owner step and does not gate the pilot (`docs/reports/archive/roadmaps/future-sprint-roadmap-07142026.md:180`; DRG-326).
+Owner / Technical Director (DRGAMTD), the only developer. Historical landing note: Owner Decision 7 landed this ADR as Proposed; it was later **Accepted 2026-10-15**. The "lands as Proposed" sentence is not current status.
 
 ## Summary
 
@@ -26,7 +28,7 @@ Project Aegis adopts Unity Addressables only for **presentation-only content**, 
 
 | Field | Value |
 |-------|-------|
-| **Engine** | Unity 6.3 LTS, Editor `6000.3.22f1` (`unity/ProjectAegis/ProjectSettings/ProjectVersion.txt:1`, per inventory) |
+| **Engine** | Unity 6.3 LTS, Editor `6000.3.27f2` (VERSION.md, 2026-12-24). Historical inventory cited `6000.3.22f1` |
 | **Package** | `com.unity.addressables` **2.9.1** (`unity/ProjectAegis/Packages/manifest.json:4`) |
 | **Domain** | Presentation / content pipeline |
 | **Knowledge Risk** | MEDIUM. Async handle lifetime, Player fallback and build/catalog behaviour on 2.9.1 are not proven in this repo (`h5-content-inventory-review-2026-10-01.md:23`) |
@@ -41,7 +43,7 @@ Project Aegis adopts Unity Addressables only for **presentation-only content**, 
 | **Depends On** | [ADR-001 Sim Assembly Boundary](adr-001-sim-assembly-boundary.md); [ADR-007 C2 Map Presentation](adr-007-c2-map-presentation.md); [ADR-010 Headless-First Command-Driven UI](adr-010-headless-first-command-driven-ui.md) |
 | **Enables** | DRG-347 H5 local presentation pilot; proposed LIB-05.1…3 (`docs/superpowers/specs/2026-09-30-requirements-planning-reconciliation.md:24`) |
 | **Blocks** | Any second Addressables group, bulk import or remote catalog until this ADR is Accepted |
-| **Ordering Note** | DRG-332 inventory (Done) → this ADR lands Proposed and merges (pilot unblock) → DRG-347 pilot → per-class expansion by amendment. Acceptance is a later step and does not gate the pilot. Remote delivery would be a separate ADR after H3/Launch scope opens |
+| **Ordering Note** | Historical: DRG-332 inventory → ADR landed Proposed → Accepted 2026-10-15 → DRG-347 pilot → per-class expansion by amendment. Remote delivery would be a separate ADR after H3/Launch scope opens |
 
 ## Context
 
@@ -85,7 +87,7 @@ H5 cannot open without an accepted content-pipeline ADR (`docs/reports/archive/r
 
 ## Decision
 
-**Proposed: Option A, Addressables for local, presentation-only content behind a presentation-owned loader seam.**
+**Accepted: Option A, Addressables for local, presentation-only content behind a presentation-owned loader seam.**
 
 1. **Scope.** Only rows classified *presentation-only* in the DRG-332 inventory may become Addressables entries. They are admitted one class at a time, by amendment to this ADR. Everything classified *sim-relevant* or *ADR-decides (authoring)* is excluded (table below).
 2. **Local only for Release.** A local Addressables catalog is built into the Player. No remote load paths, no remote catalog, no content-update workflow and no CDN. Remote/DLC needs a new ADR, which is Launch-adjacent and blocked while H3 is closed.
@@ -212,7 +214,7 @@ Accepted pilot budgets (owner, 2026-10-07, Owner Decision 4): no synchronous mai
 
 ## Migration Plan / Rollout (tied to DRG-347)
 
-0. **Land ADR as Proposed.** The owner's answers to the Open Questions are already recorded in this ADR. Per Owner Decision 7, the ADR lands as Proposed, and the pilot is held only until this PR merges. Merging this PR is the pilot unblock condition and closes the H5 gate. Moving the ADR to Accepted is a separate, later step and does not gate the pilot. DRG-347 stays in Backlog until H5 GO.
+0. **Historical landing.** Owner Decision 7 landed this ADR as Proposed. Status is now **Accepted** (2026-10-15).
 1. **DRG-347 pilot (local, single class).**
    - Commit `AddressableAssetSettings` and the `MapPresentation` group.
    - Add the `ProjectAegis.Unity.Runtime.Content` asmdef, `IPresentationContentLoader`, `IApp6FrameElementSource`, and `App6AtlasAddressablesAdapter`. Do not edit `MapPlaceholderPanelHost`.
@@ -237,9 +239,11 @@ Accepted pilot budgets (owner, 2026-10-07, Owner Decision 4): no synchronous mai
 
 `unity-ci.yml` is manual and needs the `UNITY_LICENSE` secret (`.github/workflows/unity-ci.yml:1–39`). It is not a merge gate for this work.
 
+**Amended 2026-12-24:** headless checks in the left column can run in CI without a local Editor. Editor/Player proof in the right column is batched owner/local evidence under ADR-036 (Proposed). Content work is not held for one machine when the headless column is green and the change is not player-visible; player-visible Addressables work still needs commit-bound Editor proof, batched.
+
 ## Validation Criteria
 
-- [ ] This PR lands the ADR as Proposed. Merging it unblocks the pilot and closes the H5 gate. Acceptance is a separate later step and does not gate DRG-347.
+- [x] ADR Accepted 2026-10-15. Historical landing-as-Proposed criterion is closed.
 - [ ] Content-class table with owner and loader for each class (above).
 - [ ] Hard-no impact stated per host, gate and golden (above). `MapPlaceholderPanelHost` has zero edits.
 - [ ] First slice named with a non-`TBD` Surface (Decision §7), including the injectable `IApp6FrameElementSource` and the USS url removal.
@@ -252,7 +256,7 @@ Accepted pilot budgets (owner, 2026-10-07, Owner Decision 4): no synchronous mai
 | Doc | Requirement | How this ADR satisfies it |
 |---|---|---|
 | Draft 27 Scenario Library & Campaigns (`Game-Requirements/drafts/27-Scenario-Library-Campaigns.md`) | Proposed LIB-05.1…3 content failure isolation | Seam outcomes → documented fallback; authoritative fingerprints are unaffected by construction and tested in DRG-347 |
-| Roadmap §14 (`docs/reports/archive/roadmaps/future-sprint-roadmap-07142026.md:180`) | "Addressables bulk: content pipeline ADR accepted" | This ADR lands as Proposed. Merging it unblocks the pilot (Owner Decision 7). Acceptance is later and does not gate DRG-347 |
+| Roadmap §14 (`docs/reports/archive/roadmaps/future-sprint-roadmap-07142026.md:180`) | "Addressables bulk: content pipeline ADR accepted" | This ADR is **Accepted** (2026-10-15). Historical landing was Proposed per Owner Decision 7 |
 | ADR-007 Phase C | APP-6 data-driven USS + icon atlas | Atlas is the first loaded class. USS frame rules no longer hardcode the PNG; the loaded texture is bound at runtime. The USS frame registry remains the metadata fallback |
 
 ## Owner Decisions (2026-10-07 00:10 CT, drg amtd)
@@ -265,7 +269,7 @@ The owner accepted all of CMANO's proposed answers:
 4. **Pilot budgets:** Accept the candidate thresholds as listed, measured on the laptop dev build.
 5. **Package:** Pin Addressables 2.9.1 and commit `AddressableAssetSettings` in DRG-347. The specialist-doc 2.3.16 drift and the `unity-ci.yml` `6000.3.14f1` Editor pin are not part of that decision and are not corrected here; both remain and are tracked separately (see Decision §8).
 6. **Deferred classes:** Fonts, UXML/USS, audio and scenes are deferred; each needs an amendment.
-7. **Landing:** Land this ADR as Proposed in a docs-only PR now; hold the pilot (DRG-326/DRG-347) until it merges.
+7. **Landing:** Historical. Landed as Proposed; **Accepted 2026-10-15**.
 
 ## Open Questions (answered above)
 

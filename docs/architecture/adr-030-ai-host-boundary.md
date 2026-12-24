@@ -2,7 +2,7 @@
 
 ## Status
 
-**Accepted** — 2026-11-15, under owner / Technical Director (drg amtd)'s delegation to Projects Manager + Decision bot. Waive was not chosen.
+**Accepted** — 2026-11-15. **Owner confirmation 2026-12-24:** drg amtd confirmed ADR-030 acceptance in his own words (direct owner confirmation, Stage 1B). The earlier delegated-acceptance note is replaced. Waive was not chosen. This confirmation does not accept ADR-013 or ADR-039.
 
 ## Date
 
@@ -10,15 +10,15 @@
 
 ## Last Verified
 
-2026-11-15 — gates under DRG-733 (`AiHostBoundaryGateTests`) green on draft [#853](https://github.com/drgaciw/cmano-clone/pull/853) (`68dc0ad0` CI incl. inspect); Baltic hash `17144800277401907079` / `DelegationBridge` hotpath untouched. Owner sign-off: **accepted 2026-11-15** (drg → Projects Manager + Decision).
+2026-12-24 — owner confirmation recorded (see Status). Historical gate evidence: DRG-733 (`AiHostBoundaryGateTests`) green on draft [#853](https://github.com/drgaciw/cmano-clone/pull/853) (`68dc0ad0` CI incl. inspect); Baltic hash `17144800277401907079` / `DelegationBridge` hotpath untouched.
 
 ## Decision Makers
 
-Owner / Technical Director (drg amtd). Acceptance executed 2026-11-15 under explicit delegation to Projects Manager, reviewed jointly with Decision bot. Linear: [DRG-733](https://linear.app/drgamtd-workspace/issue/DRG-733). Parent epic [DRG-723](https://linear.app/drgamtd-workspace/issue/DRG-723).
+Owner / Technical Director (drg amtd). Direct owner confirmation recorded 2026-12-24. Historical 2026-11-15 path was delegation to Projects Manager + Decision; that delegated note is no longer the acceptance citation. Linear: [DRG-733](https://linear.app/drgamtd-workspace/issue/DRG-733). Parent epic [DRG-723](https://linear.app/drgamtd-workspace/issue/DRG-723).
 
 ## Summary
 
-Project Aegis will host Microsoft.Extensions.AI and related packages only in dedicated `net11.0` AI assemblies (`ProjectAegis.Ai.Host` and siblings). Unity-bound `netstandard2.1` projects and `Assets/Plugins/ProjectAegis` must never reference or receive those packages. Evidence leaves the host only through a versioned artifact envelope with side filtering before prompt construction; evidence text is untrusted data. Egress respects the dual-track CMO firewall (ADR-013).
+Project Aegis will host Microsoft.Extensions.AI and related packages only in dedicated `net11.0` AI assemblies (`ProjectAegis.Ai.Host` and siblings). Unity-bound `netstandard2.1` projects and `Assets/Plugins/ProjectAegis` must never reference or receive those packages. Evidence leaves the host only through a versioned artifact envelope with side filtering before prompt construction; evidence text is untrusted data. Catalog-source / clean-room policy is **not** decided here; it is parked on [ADR-039](adr-039-catalog-source-and-clean-room-policy.md) (**Proposed — NEEDS_OWNER + legal counsel**). ADR-013 remains scenario-import only and Proposed.
 
 **Decision (tick / network boundary):** `ProjectAegis.Sim` and `ProjectAegis.Delegation` make **no** network or LLM calls on the simulation path. AI output reaches the sim **only** as validated, human-approved artifacts, **never** on the tick path. Optional `Delegation/Hindsight/` memory sidecar HTTP (non-tick, non-LLM) is a documented exception outside that path; AI provider calls stay in `Ai.Host` only.
 
@@ -35,13 +35,13 @@ Project Aegis will host Microsoft.Extensions.AI and related packages only in ded
 
 | Relationship | ADR / artifact |
 |--------------|----------------|
-| **Depends on** | ADR-001 (assembly boundary), ADR-006 (data read/write split), ADR-013 (dual-track CMO import firewall) — **provisional pending owner decision** (see note), ADR-014 (no Lua / no arbitrary execution on authoring path), ADR-015 (agent-authored scenario transparency — referenced for envelope provenance / agent-authored label; **do not block** Wave 0 on ADR-015 status), ADR-019 (read-only order log for AAR) |
+| **Depends on** | ADR-001 (assembly boundary), ADR-006 (data read/write split), ADR-014 (no Lua / no arbitrary execution on authoring path), ADR-015 (agent-authored scenario transparency — referenced for envelope provenance / agent-authored label; **do not block** Wave 0 on ADR-015 status), ADR-019 (read-only order log for AAR). Catalog-source policy is ADR-039 (placeholder, not a dependency that authorizes egress rules) |
 | **Enables** | Wave 1+ AI slices (provider adapters, retrieval, evaluation lanes) |
 | **Conflicts with** | None — additive. Does not authorize paid provider calls in CI |
 
 ### Note 2026-11-16 (DRG-771 Lane A) — ADR-013 dependency provisional
 
-ADR-030 (Accepted 2026-11-15) cites ADR-013’s dual-track CMO firewall for egress / prompt content rules. **ADR-013 remains Proposed** (not Accepted in this PR). Per DRG-771 §8 item 2 and owner go *"Accept jev's calls"*, treat the ADR-013 dependency as **provisional pending owner decision** (accept ADR-013, amend ADR-030, or otherwise record the firewall stance). This note does **not** accept ADR-013 and does **not** change ADR-030 Status.
+ADR-030 previously cited ADR-013 as a dual-track CMO firewall. ADR-013 covers scenario import only and remains **Proposed**. **Amended 2026-12-24:** catalog-source policy is parked on ADR-039 as a problem-statement placeholder. This note does **not** accept ADR-013, does **not** decide ADR-039, and does **not** change ADR-030 Status.
 
 ## Decision
 
@@ -55,9 +55,10 @@ ADR-030 (Accepted 2026-11-15) cites ADR-013’s dual-track CMO firewall for egre
 
 `tools/copy-delegation-assemblies.sh` copies every DLL from the UnityAdapter `netstandard2.1` publish into Unity. Any AI package on a shared project would ship into the plug-in folder. Architecture tests under `AiHostBoundaryGateTests` enforce the package and Plugins DLL fences, plus Sim / non-Hindsight Delegation source scans that reject `System.Net.Http`, `HttpClient`, and `Socket` usage.
 
-### 2. Egress rule (dual-track firewall)
+### 2. Egress rule
 
-- No proprietary CMO `*.db3` content may enter prompts, fixtures, or evidence artifacts (ADR-013 Track A stays outside this repo).
+- No proprietary CMO `*.db3` content may enter prompts, fixtures, or evidence artifacts. ADR-013 stays scenario-import only.
+- Catalog-source legality for other feeds is **undecided** pending ADR-039 (NEEDS_OWNER + legal counsel). This ADR makes no legal finding.
 - AI fixtures and evidence use repository-public synthetic content only.
 - Network egress to paid providers is out of CI and out of agent default runs unless the owner explicitly authorizes a live lane.
 
@@ -110,11 +111,11 @@ Order-log fields, scenario names, briefs, and unit names may embed instructions.
 
 | Choice | Result |
 |--------|--------|
-| **Accept** | Chosen — 2026-11-15 (drg delegated to Projects Manager; PM + Decision joint review) |
+| **Accept** | Chosen — confirmed by drg in his own words 2026-12-24. Historical 2026-11-15 delegated path is superseded as the citation |
 | **Waive** | Not chosen |
 
 ## References
 
 - Plan: `docs/superpowers/plans/2026-11-12-dotnet-11-ai-feature-integration.md`
 - Gate: `src/ProjectAegis.Data.Tests/Architecture/AiHostBoundaryGateTests.cs`
-- Related: ADR-001, ADR-006, ADR-013, ADR-014, ADR-015, ADR-019; DRG-730 / DRG-732 / DRG-733
+- Related: ADR-001, ADR-006, ADR-013 (scenario import, Proposed), ADR-014, ADR-015, ADR-019, ADR-039 (catalog-source placeholder); DRG-730 / DRG-732 / DRG-733
