@@ -161,6 +161,10 @@ public static class EvidenceLedgerBuilder
             ? null
             : oracleEvaluation with
             {
+                Profile = string.IsNullOrWhiteSpace(oracleEvaluation.Profile)
+                    ? throw new ArgumentException("Oracle evaluation profile is required.", nameof(oracleEvaluation))
+                    : oracleEvaluation.Profile,
+                Passed = oracleEvaluation.Passed,
                 Scenarios = oracleEvaluation.Scenarios.OrderBy(s => s, StringComparer.Ordinal).ToArray(),
                 Failures = oracleEvaluation.Failures.ToArray(),
                 Warnings = oracleEvaluation.Warnings.ToArray(),
