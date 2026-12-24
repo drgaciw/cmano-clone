@@ -72,7 +72,7 @@ public static class AdviceSkillService
             || advice.Authority?.Targeting.Disposition == C2AuthorityDisposition.Withheld
             || advice.PolicyConstraints.Any(p => p.IndexOf("authority:Withheld", StringComparison.OrdinalIgnoreCase) >= 0);
         var resourceConflict = (runtimeContext?.ResourceConflict ?? false)
-            || advice.ResourceCommitments.Count > 0;
+            || HasCommitmentConflictEvidence(advice.ResourceCommitments);
 
         var merged = new DegradedModeContext(
             ModelOrSkillUnavailable: modelUnavailable || (runtimeContext?.ModelOrSkillUnavailable ?? false),
@@ -115,5 +115,25 @@ public static class AdviceSkillService
             Assessment: assessment,
             IsFireOrder: false,
             IsWeaponsReleaseAuthorization: false);
+    }
+
+    /// <summary>
+    /// True when a <see cref="AdviceFrame.ResourceCommitments"/> line records competing
+    /// magazine commitment rather than an ordinary exclusion (unavailable mount, policy, or engage gate).
+    /// </summary>
+    private static bool HasCommitmentConflictEvidence(IReadOnlyList<string> commitments)
+    {
+        for (var i = 0; i < commitments.Count; i++)
+        {
+            var line = commitments[i];
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (line.IndexOf("committed elsewhere", StringComparison.OrdinalIgnoreCase) >= 0
+                || line.IndexOf("EXCLUDED_BY_COMMITMENT", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

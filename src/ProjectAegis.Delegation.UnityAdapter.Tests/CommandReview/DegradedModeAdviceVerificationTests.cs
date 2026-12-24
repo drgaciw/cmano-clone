@@ -143,6 +143,81 @@ public sealed class DegradedModeAdviceVerificationTests
     }
 
     [Test]
+    public void AssessDegradedMode_withholds_when_ResourceCommitments_carry_commitment_conflict_evidence()
+    {
+        var frame = AvailableAdviceFrame() with
+        {
+            Alternatives = ["preferred:s1/w1: best current fit"],
+            ResourceCommitments = ["s2/w2: Rounds committed elsewhere (3) leave insufficient magazine for salvo 2."],
+        };
+
+        var assessment = AdviceSkillService.AssessDegradedMode(AdviceSkillIds.ResourceRecommendation, frame);
+        var invoked = AdviceSkillService.InvokeWithPolicy(AdviceSkillIds.ResourceRecommendation, frame);
+
+        Assert.That(assessment.IsDegraded, Is.True);
+        Assert.That(assessment.ActiveConditions, Does.Contain(DegradedModeCondition.ResourceConflict));
+        Assert.That(assessment.DisclosureCodes, Does.Contain("DEGRADED_RESOURCE_CONFLICT"));
+        Assert.That(invoked.Result, Is.Null);
+        Assert.That(invoked.Assessment.ActiveConditions, Does.Contain(DegradedModeCondition.ResourceConflict));
+        Assert.That(invoked.IsFireOrder, Is.False);
+        Assert.That(invoked.IsWeaponsReleaseAuthorization, Is.False);
+    }
+
+    [Test]
+    public void AssessDegradedMode_withholds_when_runtimeContext_ResourceConflict_is_true()
+    {
+        var frame = AvailableAdviceFrame() with
+        {
+            Alternatives = ["preferred:s1/w1: best current fit"],
+            ResourceCommitments = [],
+        };
+
+        var assessment = AdviceSkillService.AssessDegradedMode(
+            AdviceSkillIds.ResourceRecommendation,
+            frame,
+            new DegradedModeContext(ResourceConflict: true));
+        var invoked = AdviceSkillService.InvokeWithPolicy(
+            AdviceSkillIds.ResourceRecommendation,
+            frame,
+            new DegradedModeContext(ResourceConflict: true));
+
+        Assert.That(assessment.IsDegraded, Is.True);
+        Assert.That(assessment.ActiveConditions, Does.Contain(DegradedModeCondition.ResourceConflict));
+        Assert.That(assessment.DisclosureCodes, Does.Contain("DEGRADED_RESOURCE_CONFLICT"));
+        Assert.That(invoked.Result, Is.Null);
+        Assert.That(invoked.Assessment.ActiveConditions, Does.Contain(DegradedModeCondition.ResourceConflict));
+    }
+
+    [TestCase("s2/w2: Mount is not available for this engagement window.")]
+    [TestCase("s2/w2: Policy withholds fire (ROE_HOLD_FIRE).")]
+    [TestCase("s2/w2: Engage gate blocked (NO_FIRE_CONTROL_TRACK).")]
+    public void AssessDegradedMode_does_not_treat_ordinary_exclusions_as_resource_conflict(string excludedCommitment)
+    {
+        var frame = AvailableAdviceFrame() with
+        {
+            Alternatives =
+            [
+                "preferred:s1/w1: best current fit",
+                $"excluded:{excludedCommitment}",
+            ],
+            ResourceCommitments = [excludedCommitment],
+        };
+
+        var assessment = AdviceSkillService.AssessDegradedMode(AdviceSkillIds.ResourceRecommendation, frame);
+        var invoked = AdviceSkillService.InvokeWithPolicy(AdviceSkillIds.ResourceRecommendation, frame);
+
+        Assert.That(assessment.ActiveConditions, Does.Not.Contain(DegradedModeCondition.ResourceConflict));
+        Assert.That(assessment.IsDegraded, Is.False);
+        Assert.That(invoked.Result, Is.Not.Null);
+        Assert.That(invoked.Result!.Advice.Alternatives, Has.Some.StartsWith("preferred:s1/w1:"));
+        Assert.That(invoked.IsFireOrder, Is.False);
+        Assert.That(invoked.IsWeaponsReleaseAuthorization, Is.False);
+    }
+
+    private static AdviceFrame AvailableAdviceFrame() =>
+        AdviceFrame.Unavailable(7, 7.0, AdviceAvailability.Available, "manual review of cited current facts");
+
+    [Test]
     public void Baltic_patrol_preserves_pinned_world_and_fingerprint_hashes_while_surfacing_provenance()
     {
         var result = BalticReplayHarness.Run(42, "baltic-patrol", 4);
