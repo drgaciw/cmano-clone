@@ -16,6 +16,8 @@ public sealed class MapCueOverlayHostContractTests
         Assert.That(source, Does.Contain("PickingMode.Ignore"));
         Assert.That(source, Does.Contain("LastMapSymbols"));
         Assert.That(source, Does.Contain("CurrentSimTick"));
+        Assert.That(source, Does.Contain("ProjectionInputsChanged"));
+        Assert.That(source, Does.Contain("if (!ProjectionInputsChanged())"));
         Assert.That(source, Does.Not.Contain("using ProjectAegis.Sim"));
         Assert.That(source, Does.Not.Contain("DelegationBridge.Tick"));
         Assert.That(source, Does.Not.Contain("SimulationSession"));

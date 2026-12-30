@@ -2,6 +2,9 @@
 #if UNITY_5_3_OR_NEWER
 using System;
 using System.Collections.Generic;
+using ProjectAegis.Delegation.Controllers;
+using ProjectAegis.Delegation.Projection;
+using ProjectAegis.Delegation.UnityAdapter.Bridge;
 using ProjectAegis.Delegation.UnityAdapter.Presentation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -49,6 +52,14 @@ namespace ProjectAegis.Unity.Runtime
         private readonly Dictionary<string, PooledCueEntry> _pool = new(StringComparer.Ordinal);
         private readonly List<string> _stalePoolIds = new();
         private MapCueOverlayState _lastState = MapCueOverlayState.Empty;
+        private bool _hasProjectedInputs;
+        private ulong _lastSimTick;
+        private string? _lastSelectedContactId;
+        private string? _lastSelectedUnitId;
+        private bool _lastInspecting;
+        private int _lastLogStamp;
+        private int _lastPendingStamp;
+        private int _lastSymbolStamp;
 
         /// <summary>Last projected cue overlay state (headless-readable after Refresh).</summary>
         public MapCueOverlayState LastState => _lastState;
@@ -96,7 +107,96 @@ namespace ProjectAegis.Unity.Runtime
                 TryWireElements();
             }
 
+            if (!ProjectionInputsChanged())
+            {
+                return;
+            }
+
             Refresh();
+        }
+
+        private bool ProjectionInputsChanged()
+        {
+            if (bridgeHost == null || bridgeHost.Bridge == null)
+            {
+                return true;
+            }
+
+            var isInspecting = bridgeHost.CommandTimeline.IsInspecting;
+            var symbols = isInspecting ? bridgeHost.DisplayCombatSymbols : bridgeHost.LastMapSymbols;
+            var logStamp = ComputeLogStamp(bridgeHost.Bridge);
+            var pendingStamp = ComputePendingStamp(bridgeHost.Bridge);
+            var symbolStamp = ComputeSymbolStamp(symbols);
+            return !_hasProjectedInputs
+                || _lastSimTick != bridgeHost.CurrentSimTick
+                || !string.Equals(_lastSelectedContactId, bridgeHost.SelectedContactId, StringComparison.Ordinal)
+                || !string.Equals(_lastSelectedUnitId, bridgeHost.SelectedUnitId, StringComparison.Ordinal)
+                || _lastInspecting != isInspecting
+                || _lastLogStamp != logStamp
+                || _lastPendingStamp != pendingStamp
+                || _lastSymbolStamp != symbolStamp;
+        }
+
+        private void CaptureProjectionInputs()
+        {
+            if (bridgeHost == null || bridgeHost.Bridge == null)
+            {
+                _hasProjectedInputs = false;
+                return;
+            }
+
+            var isInspecting = bridgeHost.CommandTimeline.IsInspecting;
+            var symbols = isInspecting ? bridgeHost.DisplayCombatSymbols : bridgeHost.LastMapSymbols;
+            _lastSimTick = bridgeHost.CurrentSimTick;
+            _lastSelectedContactId = bridgeHost.SelectedContactId;
+            _lastSelectedUnitId = bridgeHost.SelectedUnitId;
+            _lastInspecting = isInspecting;
+            _lastLogStamp = ComputeLogStamp(bridgeHost.Bridge);
+            _lastPendingStamp = ComputePendingStamp(bridgeHost.Bridge);
+            _lastSymbolStamp = ComputeSymbolStamp(symbols);
+            _hasProjectedInputs = true;
+        }
+
+        private static int ComputeLogStamp(DelegationBridge bridge)
+        {
+            var log = bridge.Orchestrator.DecisionLog;
+            var stamp = log.PlayerOrders.Count;
+            stamp = (stamp * 397) ^ log.ContactChanges.Count;
+            stamp = (stamp * 397) ^ log.Engagements.Count;
+            stamp = (stamp * 397) ^ log.PolicyDenials.Count;
+            return stamp;
+        }
+
+        private static int ComputePendingStamp(DelegationBridge bridge)
+        {
+            var stamp = 17;
+            var bindings = bridge.Registry.Bindings;
+            for (var i = 0; i < bindings.Count; i++)
+            {
+                if (bindings[i].Target.Slot.Active is HumanController human)
+                {
+                    stamp = (stamp * 397) ^ human.PendingOrderCount;
+                    stamp = (stamp * 397) ^ StringComparer.Ordinal.GetHashCode(bindings[i].TargetId.Value);
+                }
+            }
+
+            return stamp;
+        }
+
+        private static int ComputeSymbolStamp(IReadOnlyList<MapSymbolEntry>? symbols)
+        {
+            if (symbols is null)
+            {
+                return 0;
+            }
+
+            var stamp = symbols.Count;
+            for (var i = 0; i < symbols.Count; i++)
+            {
+                stamp = (stamp * 397) ^ StringComparer.Ordinal.GetHashCode(symbols[i].SymbolId);
+            }
+
+            return stamp;
         }
 
         private void TryWireElements()
@@ -135,6 +235,7 @@ namespace ProjectAegis.Unity.Runtime
             if (!showPanel || bridgeHost == null || bridgeHost.Bridge == null)
             {
                 _lastState = MapCueOverlayState.Empty;
+                _hasProjectedInputs = false;
                 ClearAllVisuals();
                 return;
             }
@@ -159,6 +260,7 @@ namespace ProjectAegis.Unity.Runtime
             ApplySelectedContactCue(state.SelectedContactCue);
             ApplySelectedUnitOrderCue(state.SelectedUnitOrderCue);
             SyncSymbolPool(state.Symbols);
+            CaptureProjectionInputs();
         }
 
         private void ClearAllVisuals()

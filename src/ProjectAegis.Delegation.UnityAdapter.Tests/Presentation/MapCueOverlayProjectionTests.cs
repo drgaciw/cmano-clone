@@ -90,7 +90,11 @@ public sealed class MapCueOverlayProjectionTests
     {
         var bridge = new DelegationBridge(42, mvpEngagement: false);
         var uQueued = bridge.Registry.RegisterUnit(new EntityKey(1), "u-queued");
-        uQueued.Target.Slot.SetActive(new HumanController());
+        var queuedHuman = new HumanController();
+        uQueued.Target.Slot.SetActive(queuedHuman);
+        queuedHuman.Enqueue(
+            new Order(new OrderId(1), new TargetId("u-queued"), 5.0, OrderKind.Hold, RiskLevel.Low),
+            executeSimTick: 5);
 
         var log = bridge.Orchestrator.DecisionLog;
         log.AppendPlayerOrder(new PlayerOrderRecord(0, 5.0, 5, new TargetId("u-queued"), OrderKind.Hold, ExecuteSimTick: 5));
@@ -142,6 +146,80 @@ public sealed class MapCueOverlayProjectionTests
             Assert.That(row.UnitBadgeText, Is.Empty, nonPendingId);
             Assert.That(row.CssClasses, Does.Not.Contain(MapCueOverlayProjection.QueuedCssClass), nonPendingId);
         }
+    }
+
+    [Test]
+    public void Queued_order_badge_clears_after_human_controller_drains_executed_hold_and_move()
+    {
+        var bridge = new DelegationBridge(42, mvpEngagement: false);
+        var holdUnit = bridge.Registry.RegisterUnit(new EntityKey(1), "u-hold");
+        var holdHuman = new HumanController();
+        holdUnit.Target.Slot.SetActive(holdHuman);
+        var moveUnit = bridge.Registry.RegisterUnit(new EntityKey(2), "u-move");
+        var moveHuman = new HumanController();
+        moveUnit.Target.Slot.SetActive(moveHuman);
+
+        holdHuman.Enqueue(
+            new Order(new OrderId(1), new TargetId("u-hold"), 5.0, OrderKind.Hold, RiskLevel.Low),
+            executeSimTick: 5);
+        moveHuman.Enqueue(
+            new Order(new OrderId(2), new TargetId("u-move"), 5.0, OrderKind.Move, RiskLevel.Low),
+            executeSimTick: 12);
+
+        var log = bridge.Orchestrator.DecisionLog;
+        log.AppendPlayerOrder(new PlayerOrderRecord(0, 5.0, 5, new TargetId("u-hold"), OrderKind.Hold, ExecuteSimTick: 5));
+        log.AppendPlayerOrder(new PlayerOrderRecord(1, 5.0, 5, new TargetId("u-move"), OrderKind.Move, ExecuteSimTick: 12));
+
+        var symbols = new[]
+        {
+            Symbol("u-hold", "Friendly", 0.1f, 0.2f),
+            Symbol("u-move", "Friendly", 0.2f, 0.2f),
+        };
+
+        var pending = MapCueOverlayProjection.Project(
+            bridge,
+            symbols,
+            currentSimTick: 8,
+            selectedContactId: null,
+            selectedUnitId: "u-hold");
+
+        Assert.That(pending.Symbols.Single(s => s.SymbolId == "u-hold").IsQueuedOrder, Is.True);
+        Assert.That(pending.SelectedUnitOrderCue.Visible, Is.True);
+        Assert.That(pending.Symbols.Single(s => s.SymbolId == "u-move").IsQueuedOrder, Is.False);
+        Assert.That(pending.Symbols.Single(s => s.SymbolId == "u-move").OrderDisposition, Is.EqualTo(UnitOrderDisposition.Delayed));
+
+        holdHuman.DrainIssuedOrders(8);
+        var afterHoldDrain = MapCueOverlayProjection.Project(
+            bridge,
+            symbols,
+            currentSimTick: 8,
+            selectedContactId: null,
+            selectedUnitId: "u-hold");
+
+        Assert.That(afterHoldDrain.Symbols.Single(s => s.SymbolId == "u-hold").IsQueuedOrder, Is.False);
+        Assert.That(afterHoldDrain.Symbols.Single(s => s.SymbolId == "u-hold").UnitBadgeText, Is.Empty);
+        Assert.That(afterHoldDrain.SelectedUnitOrderCue.Visible, Is.False);
+
+        var delayedStillPending = MapCueOverlayProjection.Project(
+            bridge,
+            symbols,
+            currentSimTick: 11,
+            selectedContactId: null,
+            selectedUnitId: "u-move");
+        Assert.That(delayedStillPending.Symbols.Single(s => s.SymbolId == "u-move").IsQueuedOrder, Is.False);
+        Assert.That(delayedStillPending.Symbols.Single(s => s.SymbolId == "u-move").OrderDisposition, Is.EqualTo(UnitOrderDisposition.Delayed));
+
+        moveHuman.DrainIssuedOrders(12);
+        var afterMoveDrain = MapCueOverlayProjection.Project(
+            bridge,
+            symbols,
+            currentSimTick: 12,
+            selectedContactId: null,
+            selectedUnitId: "u-move");
+        Assert.That(afterMoveDrain.Symbols.Single(s => s.SymbolId == "u-move").IsQueuedOrder, Is.False);
+        Assert.That(afterMoveDrain.Symbols.Single(s => s.SymbolId == "u-move").UnitBadgeText, Is.Empty);
+        Assert.That(afterMoveDrain.SelectedUnitOrderCue.Visible, Is.False);
+        Assert.That(afterMoveDrain.UnitOrders.Single(u => u.UnitId == "u-move").Disposition, Is.EqualTo(UnitOrderDisposition.Executed));
     }
 
     [Test]

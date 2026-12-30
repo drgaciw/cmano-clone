@@ -1,3 +1,4 @@
+using ProjectAegis.Delegation.Controllers;
 using ProjectAegis.Delegation.Core;
 using ProjectAegis.Delegation.Decision;
 using ProjectAegis.Delegation.Projection;
@@ -64,6 +65,7 @@ public static class MapCueOverlayProjection
         var commsDisplay = bridge.Orchestrator.ScenarioPolicy?.CommsDisplay;
         var catalog = bridge.Session?.CatalogReader;
         var mergedOrigins = MergeDatalinkOrigins(log, origins);
+        var mergedTerminals = MergeLiveQueueTerminals(bridge, currentSimTick, terminalOrders);
 
         var cueSnapshot = ContactCueProjection.Project(
             log,
@@ -71,7 +73,7 @@ public static class MapCueOverlayProjection
             currentSimTime,
             mergedOrigins,
             positions,
-            terminalOrders,
+            mergedTerminals,
             productionPositionFeedWired,
             catalog,
             commsDisplay,
@@ -93,6 +95,48 @@ public static class MapCueOverlayProjection
             selectedContactCue,
             selectedUnitOrderCue,
             IsInspectingHistory: false);
+    }
+
+    private static IReadOnlyList<UnitOrderTerminalFact>? MergeLiveQueueTerminals(
+        DelegationBridge bridge,
+        ulong currentSimTick,
+        IReadOnlyList<UnitOrderTerminalFact>? explicitTerminals)
+    {
+        var merged = new List<UnitOrderTerminalFact>();
+        if (explicitTerminals is not null)
+        {
+            for (var i = 0; i < explicitTerminals.Count; i++)
+            {
+                merged.Add(explicitTerminals[i]);
+            }
+        }
+
+        var playerOrders = bridge.Orchestrator.DecisionLog.PlayerOrders;
+        for (var i = 0; i < playerOrders.Count; i++)
+        {
+            var order = playerOrders[i];
+            if (order.SimTick > currentSimTick
+                || order.ResolvedExecuteSimTick > currentSimTick
+                || string.IsNullOrEmpty(order.UnitId.Value))
+            {
+                continue;
+            }
+
+            if (!bridge.Registry.TryGetBinding(order.UnitId, out var binding)
+                || binding.Target.Slot.Active is not HumanController human
+                || human.PendingOrderCount > 0)
+            {
+                continue;
+            }
+
+            merged.Add(new UnitOrderTerminalFact(
+                order.UnitId.Value,
+                currentSimTick,
+                UnitOrderDisposition.Executed,
+                order.Kind));
+        }
+
+        return merged.Count > 0 ? merged : explicitTerminals;
     }
 
     private static IReadOnlyList<ContactOriginFact>? MergeDatalinkOrigins(
