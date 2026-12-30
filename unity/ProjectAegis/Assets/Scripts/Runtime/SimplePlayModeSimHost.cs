@@ -7,10 +7,10 @@ using ProjectAegis.Delegation.Core;
 using ProjectAegis.Delegation.Decision;
 using ProjectAegis.Delegation.Orchestration;
 using ProjectAegis.Delegation.UnityAdapter.Bridge;
-using ProjectAegis.Delegation.UnityAdapter.C2Nodes;
+using ProjectAegis.Delegation.C2Nodes;
+using ProjectAegis.Delegation.MissionIntent;
 using ProjectAegis.Delegation.UnityAdapter.CommandReview;
 using ProjectAegis.Delegation.UnityAdapter.Gameplay;
-using ProjectAegis.Delegation.UnityAdapter.MissionIntent;
 using UnityEngine;
 
 namespace ProjectAegis.Unity.Runtime
