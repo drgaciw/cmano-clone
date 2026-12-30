@@ -75,7 +75,7 @@ public sealed class SupervisedAdviceAcceptBridgeTests
     [Test]
     public void Evidence_fallback_sequence_uses_the_cited_contact_not_the_latest_unrelated_change()
     {
-        var (bridge, snapshot, advice) = CreateAvailableScenario(AutonomyLevel.Assisted, RoeLevel.WeaponsFree);
+        var (bridge, _, advice) = CreateAvailableScenario(AutonomyLevel.Assisted, RoeLevel.WeaponsFree);
         var c1Seq = bridge.Orchestrator.DecisionLog.ContactChanges[^1].SequenceId;
         bridge.Orchestrator.DecisionLog.AppendContactChange(new ContactChangeRecord(
             SequenceId: 0,
