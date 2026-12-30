@@ -98,9 +98,7 @@ public sealed class HindsightSynchronousRetainClient : IHindsightMemoryClient
     public async Task RetainAsync(string bankId, string content, CancellationToken cancellationToken = default)
     {
         var path = $"/v1/default/banks/{Uri.EscapeDataString(bankId)}/memories/retain";
-        var body = new RetainRequestDto(
-            [new RetainItemDto(content, Context: null)],
-            Async: false);
+        var body = new { items = new[] { new { content } }, async = false };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
         request.Content = JsonContent.Create(body, options: JsonOptions);
@@ -119,8 +117,4 @@ public sealed class HindsightSynchronousRetainClient : IHindsightMemoryClient
         string query,
         CancellationToken cancellationToken = default) =>
         _inner.ReflectAsync(bankId, query, cancellationToken);
-
-    private sealed record RetainRequestDto(RetainItemDto[] Items, bool Async);
-
-    private sealed record RetainItemDto(string Content, string? Context);
 }

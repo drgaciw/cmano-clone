@@ -255,33 +255,33 @@ public sealed class HindsightSessionFinalizerAsyncTests
     public async Task OnScenarioFinalizedAsync_waits_for_synchronous_retain_before_reflecting()
     {
         var sidecar = new InMemoryHindsightSidecar();
-        using var http = new HttpClient(sidecar)
+        using (var http = new HttpClient(sidecar))
         {
-            BaseAddress = new Uri("http://hindsight.test/"),
-        };
-        var inner = new HindsightHttpMemoryClient(http);
-        IHindsightMemoryClient client = new HindsightSynchronousRetainClient(inner, http);
-        var options = new HindsightOptions
-        {
-            Enabled = true,
-            ScenarioSlug = "baltic",
-            RunId = "run-ingest",
-            AarReflectQuery = "Summarize AAR",
-        };
-        var finalizer = new HindsightSessionFinalizer(client, options);
-        var log = new DecisionLog();
-        log.AppendModeChange(new ModeChangeRecord(0, 1.0, 1, "Planning", "Executing"));
-        var fingerprint = log.ComputeFingerprint();
+            http.BaseAddress = new Uri("http://hindsight.test/");
+            var inner = new HindsightHttpMemoryClient(http);
+            IHindsightMemoryClient client = new HindsightSynchronousRetainClient(inner, http);
+            var options = new HindsightOptions
+            {
+                Enabled = true,
+                ScenarioSlug = "baltic",
+                RunId = "run-ingest",
+                AarReflectQuery = "Summarize AAR",
+            };
+            var finalizer = new HindsightSessionFinalizer(client, options);
+            var log = new DecisionLog();
+            log.AppendModeChange(new ModeChangeRecord(0, 1.0, 1, "Planning", "Executing"));
+            var fingerprint = log.ComputeFingerprint();
 
-        var result = await finalizer.OnScenarioFinalizedAsync(
-            log, Array.Empty<TrustSignal>(), missionSucceeded: true, objectivesMetRatio: 1.0);
+            var result = await finalizer.OnScenarioFinalizedAsync(
+                log, Array.Empty<TrustSignal>(), missionSucceeded: true, objectivesMetRatio: 1.0);
 
-        Assert.That(sidecar.RetainAsyncFlags, Is.Not.Empty);
-        Assert.That(sidecar.RetainAsyncFlags, Is.All.False);
-        Assert.That(sidecar.ReflectSawIngestedFacts, Is.True);
-        Assert.That(result.Status, Is.EqualTo(HindsightFinalizeStatus.Succeeded));
-        Assert.That(result.ReflectionText, Does.Contain(fingerprint));
-        Assert.That(log.ComputeFingerprint(), Is.EqualTo(fingerprint));
+            Assert.That(sidecar.RetainAsyncFlags, Is.Not.Empty);
+            Assert.That(sidecar.RetainAsyncFlags, Is.All.False);
+            Assert.That(sidecar.ReflectSawIngestedFacts, Is.True);
+            Assert.That(result.Status, Is.EqualTo(HindsightFinalizeStatus.Succeeded));
+            Assert.That(result.ReflectionText, Does.Contain(fingerprint));
+            Assert.That(log.ComputeFingerprint(), Is.EqualTo(fingerprint));
+        }
     }
 
     [Test]
