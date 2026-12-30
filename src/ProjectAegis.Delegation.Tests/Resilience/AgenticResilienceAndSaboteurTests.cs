@@ -323,6 +323,61 @@ public sealed class AgenticResilienceAndSaboteurTests
     }
 
     [Test]
+    public void VerifyScenario_fails_closed_when_authority_is_withheld_even_if_primary_condition_is_stale_data()
+    {
+        var mixedContext = new DegradedModeContext(
+            StaleData: true,
+            AuthorityWithheld: true,
+            Detail: "stale-and-withheld");
+        var permittedAuthority = C2AuthorityProjector.Project(OrganicAuthority(RoeLevel.WeaponsFree));
+        Assert.That(permittedAuthority.Targeting.Disposition, Is.EqualTo(C2AuthorityDisposition.Permitted));
+
+        var staleEnvelope = ProposeEnvelope() with { SimTick = 60, CreatedSimTick = 10, TtlTicks = 20 };
+        var staleValidation = SkillEnvelopeValidator.Validate(staleEnvelope, proposalApproved: false, currentSimTick: 60);
+        Assert.That(staleValidation.Ok, Is.False);
+
+        var verifiedOverride = new PlayerOverrideEvidence(
+            HumanControlEstablished: true,
+            PendingOrdersPreserved: true,
+            AgentReassignBlockedWhileHumanOrdersPending: true,
+            SuspendedAgentRestoredOnRelease: true,
+            FaultInjectedSummary: "mixed stale data and withheld authority");
+
+        var bypassed = AgenticResilienceVerifier.VerifyScenario(
+            "res-mixed-stale-withheld-permitted",
+            DegradedModeCondition.StaleData,
+            mixedContext,
+            permittedAuthority,
+            overrideEvidence: verifiedOverride,
+            envelopeValidation: staleValidation);
+
+        Assert.That(bypassed.Assessment.ActiveConditions, Does.Contain(DegradedModeCondition.StaleData));
+        Assert.That(bypassed.Assessment.ActiveConditions, Does.Contain(DegradedModeCondition.AuthorityWithheld));
+        Assert.That(bypassed.HiddenFallbackBlocked, Is.False);
+        var failedSummary = AgenticResilienceVerifier.Summarize(new[] { bypassed });
+        Assert.That(failedSummary.AllFailClosed, Is.False);
+
+        var withheldAuthority = C2AuthorityProjector.Project(new C2AuthorityProjectionContext(
+            RoeLevel.WeaponsFree,
+            SkillLane.Propose,
+            RequiredApproval.WeaponsRelease,
+            TrackSource.Organic,
+            FireControlSatisfied: true,
+            PolicyUnavailable: true));
+        Assert.That(withheldAuthority.Targeting.Disposition, Is.EqualTo(C2AuthorityDisposition.Withheld));
+
+        var closed = AgenticResilienceVerifier.VerifyScenario(
+            "res-mixed-stale-withheld-closed",
+            DegradedModeCondition.StaleData,
+            mixedContext,
+            withheldAuthority,
+            overrideEvidence: verifiedOverride,
+            envelopeValidation: staleValidation);
+
+        Assert.That(closed.HiddenFallbackBlocked, Is.True);
+    }
+
+    [Test]
     public void VerifyScenario_fails_closed_when_player_override_evidence_is_incomplete_or_blank_fault_summary()
     {
         var context = new DegradedModeContext(StaleData: true, Detail: "stale-track");

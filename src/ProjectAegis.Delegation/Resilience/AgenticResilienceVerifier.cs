@@ -80,7 +80,9 @@ public static class AgenticResilienceVerifier
 
         var assessment = DegradedModePolicy.Evaluate(context);
         var conditionMatches = assessment.ActiveConditions.Contains(primaryCondition);
-        var authorityRespectsPolicy = primaryCondition != DegradedModeCondition.AuthorityWithheld
+        var authorityWithheld = context.AuthorityWithheld
+            || assessment.ActiveConditions.Contains(DegradedModeCondition.AuthorityWithheld);
+        var authorityRespectsPolicy = !authorityWithheld
             || authority.Targeting.Disposition != C2AuthorityDisposition.Permitted;
         var envelopeRespectsGate = envelopeValidation is null || !envelopeValidation.Ok;
         var playerOverridePreserved = overrideEvidence.HumanControlEstablished
