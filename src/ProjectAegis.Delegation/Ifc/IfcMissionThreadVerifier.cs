@@ -64,7 +64,11 @@ public sealed record IfcMissionThreadEvaluation(
     string NetworkOrUnitId,
     int? ShareLagTicks,
     ulong SimTick,
-    double SimTime);
+    double SimTime,
+    ulong EngagementId = 0,
+    string? EngagementWeaponFamilyId = null,
+    int EngagementSalvoSize = 0,
+    string? EngagementShooterUnitId = null);
 
 /// <summary>Batch evaluation result across one or more contacts.</summary>
 public sealed record IfcMissionThreadBatchResult(
@@ -203,7 +207,8 @@ public static class IfcMissionThreadVerifier
         for (var i = 0; i < inputs.Count; i++)
         {
             var input = inputs[i];
-            if (!rowsByContact.TryGetValue(input.ContactId, out var acceptRow))
+            var identityMismatch = HasIdentityMismatch(input, rowsByContact, out var acceptRow);
+            if (acceptRow is null)
             {
                 acceptRow = new TargetabilityAcceptContactRow(
                     input.ContactId,
@@ -245,8 +250,17 @@ public static class IfcMissionThreadVerifier
                 isLostNode,
                 degradedAssessment);
 
+            if (identityMismatch)
+            {
+                disposition = IfcOutcomeDisposition.Blocked;
+                reasonCode = "IDENTITY_MISMATCH";
+            }
+
             var launched = input.Engagement?.Launched == true;
-            var outcomeCode = input.EngagementOutcome?.OutcomeCode ?? input.Engagement?.AbortReasonCode;
+            var outcomeMatches = EngagementOutcomeMatches(input);
+            var outcomeCode = outcomeMatches
+                ? input.EngagementOutcome?.OutcomeCode ?? input.Engagement?.AbortReasonCode
+                : input.Engagement?.AbortReasonCode;
 
             evaluations[i] = new IfcMissionThreadEvaluation(
                 ContactId: input.ContactId,
@@ -266,7 +280,11 @@ public static class IfcMissionThreadVerifier
                 NetworkOrUnitId: input.NetworkOrUnitId,
                 ShareLagTicks: input.ShareLagTicks,
                 SimTick: currentSimTick,
-                SimTime: simTime);
+                SimTime: simTime,
+                EngagementId: input.Engagement?.EngagementId ?? 0,
+                EngagementWeaponFamilyId: input.Engagement?.WeaponFamilyId,
+                EngagementSalvoSize: input.Engagement?.SalvoSize ?? 0,
+                EngagementShooterUnitId: input.Engagement?.ShooterTargetId.Value);
         }
 
         return new IfcMissionThreadBatchResult(evaluations);
@@ -436,12 +454,12 @@ public static class IfcMissionThreadVerifier
                 SequenceRef: seq,
                 AuthoritativeSource: "IfcMissionThreadVerifier:Engagement",
                 Engagement: new EngagementEvidenceFact(
-                    ShooterUnitId: eval.Recommendation?.ShooterUnitId ?? "none",
+                    ShooterUnitId: eval.EngagementShooterUnitId ?? eval.Recommendation?.ShooterUnitId ?? "none",
                     TargetUnitId: eval.TargetId,
-                    EngagementId: (ulong)(i + 1),
+                    EngagementId: eval.EngagementId,
                     Launched: eval.EngagementLaunched,
-                    WeaponFamilyId: eval.Recommendation?.WeaponFamilyChoice,
-                    SalvoSize: eval.EngagementLaunched ? 1 : 0,
+                    WeaponFamilyId: eval.EngagementWeaponFamilyId ?? eval.Recommendation?.WeaponFamilyChoice,
+                    SalvoSize: eval.EngagementLaunched ? eval.EngagementSalvoSize : 0,
                     AbortReasonCode: eval.EngagementLaunched ? null : eval.OutcomeReasonCode,
                     OutcomeCode: eval.EngagementOutcomeCode ?? eval.Disposition.ToString())));
 
@@ -503,6 +521,73 @@ public static class IfcMissionThreadVerifier
             entries: entries,
             oracleEvaluation: oracle,
             acceptanceRecords: new[] { acceptance });
+    }
+
+    private static bool HasIdentityMismatch(
+        IfcContactEvaluationInput input,
+        IReadOnlyDictionary<string, TargetabilityAcceptContactRow> rowsByContact,
+        out TargetabilityAcceptContactRow? acceptRow)
+    {
+        acceptRow = null;
+        if (rowsByContact.TryGetValue(input.ContactId, out var matchedRow))
+        {
+            if (!string.Equals(matchedRow.TargetId, input.TargetId, StringComparison.Ordinal)
+                || (matchedRow.Provenance is not null
+                    && !string.Equals(matchedRow.Provenance.LastKnown.TargetId, input.TargetId, StringComparison.Ordinal))
+                || (matchedRow.SensorToShooter is not null
+                    && !string.Equals(matchedRow.SensorToShooter.TargetId, input.TargetId, StringComparison.Ordinal)))
+            {
+                return true;
+            }
+
+            acceptRow = matchedRow;
+        }
+
+        if (input.Recommendation is not null
+            && (!string.Equals(input.Recommendation.ContactId, input.ContactId, StringComparison.Ordinal)
+                || !string.Equals(input.Recommendation.TargetId, input.TargetId, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (input.ResourceRank is not null
+            && (!string.Equals(input.ResourceRank.ContactId, input.ContactId, StringComparison.Ordinal)
+                || !string.Equals(input.ResourceRank.TargetId, input.TargetId, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (input.Engagement is not null
+            && input.Engagement.VictimTargetId is { } victim
+            && !string.Equals(victim.Value, input.TargetId, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (input.EngagementOutcome is not null && !EngagementOutcomeMatches(input))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool EngagementOutcomeMatches(IfcContactEvaluationInput input)
+    {
+        if (input.EngagementOutcome is null)
+        {
+            return true;
+        }
+
+        if (input.Engagement is null)
+        {
+            return false;
+        }
+
+        return input.EngagementOutcome.EngagementId == input.Engagement.EngagementId
+            && input.EngagementOutcome.ShooterTargetId == input.Engagement.ShooterTargetId
+            && input.EngagementOutcome.VictimTargetId == (input.Engagement.VictimTargetId ?? input.EngagementOutcome.VictimTargetId)
+            && string.Equals(input.EngagementOutcome.VictimTargetId.Value, input.TargetId, StringComparison.Ordinal);
     }
 
     private static bool HasCommitmentConflict(ResourceRankSnapshot? resourceRank)

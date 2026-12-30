@@ -494,6 +494,127 @@ public sealed class IfcMissionThreadVerificationTests
             IfcMissionThreadVerifier.EvaluateBatch(killChain, provenance, sensorToShooter, new[] { first, second }, 10, 10.0));
     }
 
+    [Test]
+    public void Ifc_mismatched_contact_target_or_engagement_identity_fails_closed_and_cannot_pass_ledger()
+    {
+        var catalog = InMemoryCatalogReader.BalticPatrolFixture();
+        var shooters = new FixedShooterSource(
+            new SensorToShooterShooterCandidate("u1", ScenarioEngageDefaults.MvpFallback, 4));
+        var log = BuildFreshIdentifiedLog("c-mismatch", "hostile-1", tick: 10);
+        var mismatchedTarget = BuildInput(
+            contactId: "c-mismatch",
+            targetId: "hostile-other",
+            caseKind: IfcCaseKind.Normal,
+            roe: RoeLevel.WeaponsFree,
+            fireControlSatisfied: true,
+            commsState: CommsState.Nominal,
+            roundsRemaining: 4,
+            roundsCommittedElsewhere: 0,
+            engagement: new EngagementRecord(1, 10.0, 10, new TargetId("2001"), 901UL, Launched: true, VictimTargetId: new TargetId("hostile-other"), WeaponFamilyId: "missile", SalvoSize: 1, HasFireControlTrack: true),
+            engagementOutcome: new EngagementOutcomeRecord(2, 10.0, 10, new TargetId("2001"), new TargetId("hostile-other"), 901UL, "Hit", 0.25));
+
+        var targetMismatch = IfcMissionThreadVerifier.Evaluate(
+            log,
+            currentSimTick: 10,
+            new[] { mismatchedTarget },
+            fireControl: new StubFireControl("c-mismatch"),
+            shooters: shooters,
+            catalog: catalog);
+
+        var targetEval = targetMismatch.Evaluations.Single();
+        Assert.That(targetEval.Disposition, Is.Not.EqualTo(IfcOutcomeDisposition.Permitted));
+        Assert.That(targetEval.OutcomeReasonCode, Is.EqualTo("IDENTITY_MISMATCH"));
+        Assert.That(targetEval.Targetability.TargetId, Is.Not.EqualTo("hostile-1"));
+
+        var matchingTarget = BuildInput(
+            contactId: "c-mismatch",
+            targetId: "hostile-1",
+            caseKind: IfcCaseKind.Normal,
+            roe: RoeLevel.WeaponsFree,
+            fireControlSatisfied: true,
+            commsState: CommsState.Nominal,
+            roundsRemaining: 4,
+            roundsCommittedElsewhere: 0,
+            engagement: new EngagementRecord(1, 10.0, 10, new TargetId("2001"), 901UL, Launched: true, VictimTargetId: new TargetId("hostile-1"), WeaponFamilyId: "missile", SalvoSize: 1, HasFireControlTrack: true),
+            engagementOutcome: new EngagementOutcomeRecord(2, 10.0, 10, new TargetId("2001"), new TargetId("hostile-1"), 777UL, "Hit", 0.25));
+
+        var outcomeMismatch = IfcMissionThreadVerifier.Evaluate(
+            log,
+            currentSimTick: 10,
+            new[] { matchingTarget },
+            fireControl: new StubFireControl("c-mismatch"),
+            shooters: shooters,
+            catalog: catalog);
+
+        var outcomeEval = outcomeMismatch.Evaluations.Single();
+        Assert.That(outcomeEval.Disposition, Is.Not.EqualTo(IfcOutcomeDisposition.Permitted));
+        Assert.That(outcomeEval.OutcomeReasonCode, Is.EqualTo("IDENTITY_MISMATCH"));
+        Assert.That(outcomeEval.EngagementOutcomeCode, Is.Not.EqualTo("Hit"));
+
+        var ledger = IfcMissionThreadVerifier.BuildEvidenceLedger(
+            ledgerId: "ifc-identity-mismatch",
+            scenarioId: "ifc-identity-mismatch",
+            seed: 42,
+            result: targetMismatch,
+            revision: TestRevision(),
+            inputs: TestInputs("ifc-identity-mismatch", 42),
+            artifactLocation: "src/ProjectAegis.Delegation.Tests/Ifc/IfcMissionThreadVerificationTests.cs",
+            artifactSha256: new string('a', 64),
+            collectedAtUtc: "2026-12-30T21:00:00Z");
+
+        Assert.That(ledger.AcceptanceRecords.Single().Result, Is.Not.EqualTo("PASS"));
+        Assert.That(ledger.OracleEvaluation!.Passed, Is.False);
+    }
+
+    [Test]
+    public void Ifc_evidence_ledger_preserves_source_engagement_id_weapon_family_and_salvo_size()
+    {
+        var catalog = InMemoryCatalogReader.BalticPatrolFixture();
+        var shooters = new FixedShooterSource(
+            new SensorToShooterShooterCandidate("u1", ScenarioEngageDefaults.MvpFallback, 4));
+        var log = BuildFreshIdentifiedLog("c-salvo", "hostile-1", tick: 10);
+        var input = BuildInput(
+            contactId: "c-salvo",
+            targetId: "hostile-1",
+            caseKind: IfcCaseKind.Normal,
+            roe: RoeLevel.WeaponsFree,
+            fireControlSatisfied: true,
+            commsState: CommsState.Nominal,
+            roundsRemaining: 4,
+            roundsCommittedElsewhere: 0,
+            engagement: new EngagementRecord(1, 10.0, 10, new TargetId("2001"), 901UL, Launched: true, VictimTargetId: new TargetId("hostile-1"), WeaponFamilyId: "gun", SalvoSize: 3, HasFireControlTrack: true),
+            engagementOutcome: new EngagementOutcomeRecord(2, 10.0, 10, new TargetId("2001"), new TargetId("hostile-1"), 901UL, "Hit", 0.25));
+
+        var batch = IfcMissionThreadVerifier.Evaluate(
+            log,
+            currentSimTick: 10,
+            new[] { input },
+            fireControl: new StubFireControl("c-salvo"),
+            shooters: shooters,
+            catalog: catalog);
+
+        var eval = batch.Evaluations.Single();
+        Assert.That(eval.Disposition, Is.EqualTo(IfcOutcomeDisposition.Permitted));
+
+        var ledger = IfcMissionThreadVerifier.BuildEvidenceLedger(
+            ledgerId: "ifc-engagement-facts",
+            scenarioId: "ifc-engagement-facts",
+            seed: 42,
+            result: batch,
+            revision: TestRevision(),
+            inputs: TestInputs("ifc-engagement-facts", 42),
+            artifactLocation: "src/ProjectAegis.Delegation.Tests/Ifc/IfcMissionThreadVerificationTests.cs",
+            artifactSha256: new string('a', 64),
+            collectedAtUtc: "2026-12-30T21:00:00Z");
+
+        var engagement = ledger.Entries.Single(e => e.Kind == MissionThreadEvidenceKind.Engagement).Engagement;
+        Assert.That(engagement, Is.Not.Null);
+        Assert.That(engagement!.EngagementId, Is.EqualTo(901UL));
+        Assert.That(engagement.WeaponFamilyId, Is.EqualTo("gun"));
+        Assert.That(engagement.SalvoSize, Is.EqualTo(3));
+        Assert.That(engagement.ShooterUnitId, Is.EqualTo("2001"));
+    }
+
     private static DecisionLog BuildFreshIdentifiedLog(string contactId, string targetId, ulong tick)
     {
         var log = new DecisionLog();
