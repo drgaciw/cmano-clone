@@ -51,6 +51,7 @@ namespace ProjectAegis.Unity.Runtime
         private IReadOnlyList<SupervisedAdviceEvidenceLine> _evidenceRows = Array.Empty<SupervisedAdviceEvidenceLine>();
         private AdviceFrame? _lastAdvice;
         private string? _lastUnitId;
+        private string? _lastContactId;
         private string? _lastDismissedContactId;
         private bool _lastOptIn;
         private bool _lastShowPanel;
@@ -279,12 +280,15 @@ namespace ProjectAegis.Unity.Runtime
 
             var advice = bridgeHost.LastAdvice;
             var unitId = bridgeHost.SelectedUnitId;
+            var contactId = bridgeHost.SelectedContactId;
+            MaybeReopenDismissedAdvice(unitId, contactId);
             var optIn = _optInToggle != null && _optInToggle.value;
             var dismissed = _binder.DismissedContactId;
 
             if (!force
                 && ReferenceEquals(advice, _lastAdvice)
                 && string.Equals(unitId, _lastUnitId, StringComparison.Ordinal)
+                && string.Equals(contactId, _lastContactId, StringComparison.Ordinal)
                 && string.Equals(dismissed, _lastDismissedContactId, StringComparison.Ordinal)
                 && optIn == _lastOptIn
                 && showPanel == _lastShowPanel)
@@ -294,6 +298,7 @@ namespace ProjectAegis.Unity.Runtime
 
             _lastAdvice = advice;
             _lastUnitId = unitId;
+            _lastContactId = contactId;
             _lastDismissedContactId = dismissed;
             _lastOptIn = optIn;
             _lastShowPanel = showPanel;
@@ -350,6 +355,31 @@ namespace ProjectAegis.Unity.Runtime
             if (_dismissButton != null)
             {
                 _dismissButton.SetEnabled(visible);
+            }
+        }
+
+        /// <summary>Clears a contact-scoped dismiss so an explicit unit/contact reselection can reopen the card.</summary>
+        public void Reopen()
+        {
+            _binder.ClearDismiss();
+            Refresh(force: true);
+        }
+
+        private void MaybeReopenDismissedAdvice(string? unitId, string? contactId)
+        {
+            if (string.IsNullOrWhiteSpace(_binder.DismissedContactId))
+            {
+                return;
+            }
+
+            var unitChanged = _lastUnitId != null
+                && !string.Equals(unitId, _lastUnitId, StringComparison.Ordinal);
+            var contactReselected = _lastContactId != null
+                && !string.Equals(contactId, _lastContactId, StringComparison.Ordinal)
+                && string.Equals(contactId, _binder.DismissedContactId, StringComparison.Ordinal);
+            if (unitChanged || contactReselected)
+            {
+                _binder.ClearDismiss();
             }
         }
 

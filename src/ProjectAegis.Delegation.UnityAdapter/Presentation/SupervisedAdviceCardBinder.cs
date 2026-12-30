@@ -192,18 +192,15 @@ public sealed class SupervisedAdviceCardBinder
             && bridge.Orchestrator.PolicySnapshots.TryGet(new TargetId(unitId), out var snap)
                 ? snap.PolicySnapshotId.ToString(CultureInfo.InvariantCulture)
                 : "0";
-        var fallbackSeq = bridge.Orchestrator.DecisionLog.ContactChanges.Count > 0
-            ? bridge.Orchestrator.DecisionLog.ContactChanges[^1].SequenceId.ToString(CultureInfo.InvariantCulture)
-            : "0";
 
         var lines = new List<SupervisedAdviceEvidenceLine>(advice.Evidence.Count);
         for (var i = 0; i < advice.Evidence.Count; i++)
         {
             var ptr = advice.Evidence[i];
+            var contact = string.IsNullOrWhiteSpace(advice.ContactId) ? ptr.Id : advice.ContactId;
             var seq = ptr.SequenceId.HasValue
                 ? ptr.SequenceId.Value.ToString(CultureInfo.InvariantCulture)
-                : fallbackSeq;
-            var contact = string.IsNullOrWhiteSpace(advice.ContactId) ? ptr.Id : advice.ContactId;
+                : ResolveFallbackSequence(bridge, ptr, contact);
             var formatted = $"{unitId} | {contact} | {policySnapshotId} | {seq}";
             lines.Add(new SupervisedAdviceEvidenceLine(
                 formatted,
@@ -214,6 +211,33 @@ public sealed class SupervisedAdviceCardBinder
         }
 
         return lines;
+    }
+
+    private static string ResolveFallbackSequence(DelegationBridge bridge, EvidencePointer pointer, string adviceContactId)
+    {
+        var citedContactId = pointer.Kind == EvidenceKind.Contact && !string.IsNullOrWhiteSpace(pointer.Id)
+            ? pointer.Id
+            : adviceContactId;
+        return ResolveFallbackSequence(bridge, citedContactId);
+    }
+
+    private static string ResolveFallbackSequence(DelegationBridge bridge, string contactId)
+    {
+        if (string.IsNullOrWhiteSpace(contactId))
+        {
+            return "unavailable";
+        }
+
+        var changes = bridge.Orchestrator.DecisionLog.ContactChanges;
+        for (var i = changes.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(changes[i].ContactId, contactId, StringComparison.Ordinal))
+            {
+                return changes[i].SequenceId.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        return "unavailable";
     }
 
     internal static bool IsLethalProposal(string? commandId, string? attackOptionId) =>

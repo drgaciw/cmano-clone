@@ -73,6 +73,60 @@ public sealed class SupervisedAdviceAcceptBridgeTests
     }
 
     [Test]
+    public void Evidence_fallback_sequence_uses_the_cited_contact_not_the_latest_unrelated_change()
+    {
+        var (bridge, snapshot, advice) = CreateAvailableScenario(AutonomyLevel.Assisted, RoeLevel.WeaponsFree);
+        var c1Seq = bridge.Orchestrator.DecisionLog.ContactChanges[^1].SequenceId;
+        bridge.Orchestrator.DecisionLog.AppendContactChange(new ContactChangeRecord(
+            SequenceId: 0,
+            SimTime: 2.0,
+            SimTick: 2,
+            ObserverId: "u1",
+            ContactId: "c2",
+            TargetId: "hostile-2",
+            PreviousState: "Unknown",
+            NewState: "Classified"));
+        var c2Seq = bridge.Orchestrator.DecisionLog.ContactChanges[^1].SequenceId;
+        Assert.That(c2Seq, Is.Not.EqualTo(c1Seq));
+
+        var nullSeqAdvice = advice with
+        {
+            Evidence = new[]
+            {
+                new EvidencePointer(EvidenceKind.Contact, "c1", null, "SliceAContactFrame", "Status"),
+            },
+        };
+
+        var lines = SupervisedAdviceCardBinder.BuildEvidenceLines(bridge, nullSeqAdvice, "u1");
+        Assert.That(lines, Has.Count.EqualTo(1));
+        Assert.That(lines[0].SequenceId, Is.EqualTo(c1Seq.ToString()));
+        Assert.That(lines[0].SequenceId, Is.Not.EqualTo(c2Seq.ToString()));
+
+        var missingAdvice = advice with
+        {
+            ContactId = "c-missing",
+            Evidence = new[]
+            {
+                new EvidencePointer(EvidenceKind.Contact, "c-missing", null, "SliceAContactFrame", "Status"),
+            },
+        };
+        var missingLines = SupervisedAdviceCardBinder.BuildEvidenceLines(bridge, missingAdvice, "u1");
+        Assert.That(missingLines[0].SequenceId, Is.EqualTo("unavailable"));
+    }
+
+    [Test]
+    public void Dismiss_can_reopen_after_ClearDismiss()
+    {
+        var (bridge, snapshot, advice) = CreateAvailableScenario(AutonomyLevel.Assisted, RoeLevel.WeaponsFree);
+        var binder = new SupervisedAdviceCardBinder();
+        binder.Dismiss(advice.ContactId);
+        Assert.That(binder.ProjectForUnit(bridge, snapshot, advice, "u1", "engage", "fire-single").CardVisible, Is.False);
+
+        binder.ClearDismiss();
+        Assert.That(binder.ProjectForUnit(bridge, snapshot, advice, "u1", "engage", "fire-single").CardVisible, Is.True);
+    }
+
+    [Test]
     public void Accept_enqueues_player_order_through_policy_and_engage_gates()
     {
         var (bridge, snapshot, advice) = CreateAvailableScenario(AutonomyLevel.Assisted, RoeLevel.WeaponsFree);

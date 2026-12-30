@@ -15,6 +15,7 @@ public sealed class SupervisedAdviceHostContractTests
         Assert.That(source, Does.Contain("SupervisedAdviceCardBinder"));
         Assert.That(source, Does.Contain("SupervisedAdviceAcceptBridge.TryAccept"));
         Assert.That(source, Does.Contain("Dismiss"));
+        Assert.That(source, Does.Contain("ClearDismiss"));
 
         Assert.That(source, Does.Not.Contain("TryAcceptSupervisedAdvice"));
         Assert.That(source, Does.Not.Contain("using ProjectAegis.Sim"));
