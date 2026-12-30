@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using NUnit.Framework;
 using ProjectAegis.Delegation.Core;
 using ProjectAegis.Delegation.Decision;
@@ -249,6 +251,54 @@ public sealed class HindsightSessionFinalizerAsyncTests
         Assert.That(log.ComputeFingerprint(), Is.EqualTo(before));
     }
 
+    [Test]
+    public async Task OnScenarioFinalizedAsync_waits_for_synchronous_retain_before_reflecting()
+    {
+        var sidecar = new InMemoryHindsightSidecar();
+        using var http = new HttpClient(sidecar)
+        {
+            BaseAddress = new Uri("http://hindsight.test/"),
+        };
+        var inner = new HindsightHttpMemoryClient(http);
+        IHindsightMemoryClient client = new HindsightSynchronousRetainClient(inner, http);
+        var options = new HindsightOptions
+        {
+            Enabled = true,
+            ScenarioSlug = "baltic",
+            RunId = "run-ingest",
+            AarReflectQuery = "Summarize AAR",
+        };
+        var finalizer = new HindsightSessionFinalizer(client, options);
+        var log = new DecisionLog();
+        log.AppendModeChange(new ModeChangeRecord(0, 1.0, 1, "Planning", "Executing"));
+        var fingerprint = log.ComputeFingerprint();
+
+        var result = await finalizer.OnScenarioFinalizedAsync(
+            log, Array.Empty<TrustSignal>(), missionSucceeded: true, objectivesMetRatio: 1.0);
+
+        Assert.That(sidecar.RetainAsyncFlags, Is.Not.Empty);
+        Assert.That(sidecar.RetainAsyncFlags, Is.All.False);
+        Assert.That(sidecar.ReflectSawIngestedFacts, Is.True);
+        Assert.That(result.Status, Is.EqualTo(HindsightFinalizeStatus.Succeeded));
+        Assert.That(result.ReflectionText, Does.Contain(fingerprint));
+        Assert.That(log.ComputeFingerprint(), Is.EqualTo(fingerprint));
+    }
+
+    [Test]
+    public void TryCreate_uses_synchronous_retain_client_for_awaitable_finalize()
+    {
+        var integration = HindsightIntegration.TryCreate(new HindsightOptions
+        {
+            Enabled = true,
+            BaseUrl = "http://127.0.0.1:19888",
+            ScenarioSlug = "baltic",
+            RunId = "run-wire",
+        });
+
+        Assert.That(integration, Is.Not.Null);
+        Assert.That(integration!.Client, Is.InstanceOf<HindsightSynchronousRetainClient>());
+    }
+
     private sealed class EngageOnlyPolicy : IPolicy
     {
         public IReadOnlyList<ScoredIntent> GenerateCandidates(PerceivedState perceived, TraitVector traits) =>
@@ -285,6 +335,76 @@ public sealed class HindsightSessionFinalizerAsyncTests
             }
 
             return Task.FromResult(ReflectResponse);
+        }
+    }
+
+    /// <summary>
+    /// Deterministic stand-in for Hindsight: <c>async: true</c> retain returns before facts
+    /// exist; <c>async: false</c> retain completes ingestion before the HTTP response.
+    /// </summary>
+    private sealed class InMemoryHindsightSidecar : HttpMessageHandler
+    {
+        private readonly Dictionary<string, string> _ingestedContent = new(StringComparer.Ordinal);
+
+        public List<bool> RetainAsyncFlags { get; } = new();
+
+        public bool ReflectSawIngestedFacts { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.AbsolutePath ?? string.Empty;
+            if (path.EndsWith("/memories/retain", StringComparison.Ordinal))
+            {
+                var body = request.Content is null
+                    ? "{}"
+                    : await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(body);
+                var asyncRetain = doc.RootElement.GetProperty("async").GetBoolean();
+                RetainAsyncFlags.Add(asyncRetain);
+                var bankId = BankIdFromPath(path, "/memories/retain");
+                var content = doc.RootElement.GetProperty("items")[0].GetProperty("content").GetString() ?? string.Empty;
+                if (!asyncRetain)
+                {
+                    _ingestedContent[bankId] = content;
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"success\":true}"),
+                };
+            }
+
+            if (path.EndsWith("/reflect", StringComparison.Ordinal))
+            {
+                var bankId = BankIdFromPath(path, "/reflect");
+                var ingested = _ingestedContent.TryGetValue(bankId, out var content);
+                ReflectSawIngestedFacts = ingested;
+                var text = ingested
+                    ? content!
+                    : "reflection omitted current session summary";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("{\"text\":" + JsonSerializer.Serialize(text) + "}"),
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        private static string BankIdFromPath(string path, string suffix)
+        {
+            const string prefix = "/v1/default/banks/";
+            var start = path.IndexOf(prefix, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                return string.Empty;
+            }
+
+            start += prefix.Length;
+            var end = path.IndexOf(suffix, start, StringComparison.Ordinal);
+            return end < 0 ? string.Empty : Uri.UnescapeDataString(path[start..end]);
         }
     }
 }
